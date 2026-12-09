@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Софтмонитор</title>
+<title>Tagwatch</title>
 <link rel="icon" href="icons/32.png">
 <link rel="stylesheet" href="styles.css">
 <style>
@@ -48,7 +48,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
 </head>
 <body>
 <main class="band">
-  <h1>Софтмонитор</h1>
+  <h1>Tagwatch</h1>
   <p class="sub">Следит за обновлениями программ на GitHub и не только. Последняя версия, дата выхода и платформы, для которых в релизе есть сборки. Проверяет в фоне, даже когда эта вкладка закрыта.</p>
 
   <div id="welcome" hidden>
@@ -71,6 +71,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
     <button type="button" id="tokbtn">Токен GitHub</button>
     <button type="button" id="ackall">Всё просмотрено</button>
     <button type="button" id="iobtn">Импорт и экспорт</button>
+    <button type="button" id="dlbtn">Автоскачивание</button>
   </div>
 
   <form id="tokform" class="panel" hidden>
@@ -79,15 +80,30 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
     <details open><summary>Где взять токен</summary><ol>
       <li>Войдите на github.com (подойдёт бесплатный аккаунт).</li>
       <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</a>.</li>
-      <li>Имя любое, например «Софтмонитор». Срок действия любой, например 1 год.</li>
+      <li>Имя любое, например «Tagwatch». Срок действия любой, например 1 год.</li>
       <li>В «Repository access» выберите <b>Public repositories (read-only)</b>. Больше никаких прав не нужно.</li>
       <li>Нажмите «Generate token», скопируйте строку <code>github_pat_…</code> (она показывается один раз) и вставьте сюда.</li>
     </ol><p>Токен хранится только в этом браузере и даёт лишь чтение публичных репозиториев.</p></details>
   </form>
 
+  <section id="dlp" class="panel" hidden>
+    <h3>Автоскачивание новых версий</h3>
+    <p class="mute" style="margin:0 0 8px;font-size:14px">Когда выходит новая версия, расширение скачивает её файлы в папку загрузок браузера, в подпапку <code>папка/программа/версия</code>. Выбрать любую папку на диске браузер расширениям не разрешает: можно указать только подпапку внутри «Загрузок» (её расположение меняется в настройках самого браузера). Если в браузере включено «Всегда спрашивать, куда сохранять файлы», он будет спрашивать и здесь. Кнопка «Скачать» на карточке скачивает текущую версию вручную.</p>
+    <div class="row"><label><input type="checkbox" id="dlon"> Скачивать новые версии автоматически</label></div>
+    <div class="row" id="dlplats" style="margin-top:8px"></div>
+    <div class="row" style="margin-top:8px">
+      <label>Подпапка в «Загрузках» <input id="dlfolder" placeholder="Tagwatch" style="flex:0 1 180px"></label>
+      <label>Архитектуры <input id="dlarch" placeholder="x64, arm64 (пусто: любые)" style="flex:0 1 200px"></label>
+      <label>Маска файла <input id="dlmask" placeholder="\.apk$|\.exe$" style="flex:0 1 180px"></label>
+      <label>Хранить версий <input id="dlkeep" type="number" min="0" max="100" style="flex:0 0 80px"></label>
+      <button type="button" id="dlsave" class="pri">Сохранить</button>
+    </div>
+    <p class="mute" style="margin:8px 0 0;font-size:13px">Файл без пометки архитектуры подходит всегда. «Хранить версий»: старые версии, скачанные расширением, удаляются с диска; 0 — хранить все.</p>
+  </section>
+
   <section id="io" class="panel" hidden>
     <h3>Импорт и экспорт</h3>
-    <p class="mute" style="margin:0 0 8px;font-size:14px">Экспорт: отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Софтмонитора хранит то же самое для резервной копии. Токен и настройки в экспорт не попадают.</p>
+    <p class="mute" style="margin:0 0 8px;font-size:14px">Экспорт: отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Tagwatch хранит то же самое для резервной копии. Токен и настройки в экспорт не попадают.</p>
     <div id="iogroups" class="row" style="gap:6px 16px;font-size:14px"></div>
     <div class="row" style="margin-top:10px">
       <button type="button" id="ioshow">Показать текстом</button>
@@ -95,7 +111,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
       <button type="button" id="iotxt">Скачать .txt</button>
       <button type="button" id="iojson">Скачать .json</button>
     </div>
-    <p class="mute" style="margin:16px 0 8px;font-size:14px">Импорт: вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Софтмонитора, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже.</p>
+    <p class="mute" style="margin:16px 0 8px;font-size:14px">Импорт: вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Tagwatch, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже.</p>
     <textarea id="iotext" aria-label="Список ссылок" spellcheck="false" placeholder="# Группа&#10;owner/repo&#10;https://github.com/owner/repo&#10;obtainium://app/…"></textarea>
     <div class="row" style="margin-top:10px">
       <label class="row" style="gap:8px"><button type="button" id="iofilebtn">Открыть файл…</button><input type="file" id="iofile" accept=".json,.txt,text/plain,application/json" multiple hidden></label>
@@ -120,6 +136,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
 <script src="core.js"></script>
 <script src="io.js"></script>
 <script src="view.js"></script>
+<script src="dl.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

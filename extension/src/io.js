@@ -1,16 +1,16 @@
-/* Софтмонитор: единый формат импорта и экспорта списка ссылок.
+/* Tagwatch: единый формат импорта и экспорта списка ссылок.
    Один и тот же код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/io.js, docker/app/io.js).
 
    Форматы, которые понимает импорт:
    1. Текст: по ссылке в строке (можно несколько через пробел), строка «# Название» начинает группу.
       Подходят owner/repo, ссылки GitHub (репозиторий, релизы, файл или папка), Gitea/Codeberg, obtainium://, любые сайты.
-   2. JSON Софтмонитора: {"app":"softmonitor","version":1,"groups":{"Группа":["ссылка",…]}}
+   2. JSON Tagwatch: {"app":"tagwatch","version":1,"groups":{"Группа":["ссылка",…]}}
       (старый вид {"items":[{"src","group"}]} тоже читается).
    3. Резервная копия Obtainium (Настройки → Экспорт): {"apps":[{id,url,name,additionalSettings,categories}]}.
    4. Просто JSON-массив ссылок или объектов {src|url, group}. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
-  else root.SoftmonitorIO = factory;
+  else root.TagwatchIO = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function makeIO(parse, key, defaultGroup) {
   const DG = defaultGroup || 'Мои';
   const group = it => it.group || DG;
@@ -76,7 +76,7 @@
   function toJSON(items, groups) {
     const its = pick(items, groups), out = {};
     for (const g of groupsOf(its)) out[g] = its.filter(i => group(i) === g).map(source);
-    return JSON.stringify({ app: 'softmonitor', version: 1, exported: new Date().toISOString(), groups: out }, null, 2) + '\n';
+    return JSON.stringify({ app: 'tagwatch', version: 1, exported: new Date().toISOString(), groups: out }, null, 2) + '\n';
   }
   /* Объединение без дублей (mode 'merge') или замена (mode 'replace'). Возвращает новый список и число добавленных. */
   function merge(current, incoming, mode) {
@@ -86,6 +86,6 @@
     for (const it of incoming) if (!items.some(o => key(o) === key(it))) { items.push(stamp(it, added)); added++; }
     return { items, added, skipped: incoming.length - added };
   }
-  const fileName = ext => 'softmonitor-' + new Date().toISOString().slice(0, 10) + '.' + ext;
+  const fileName = ext => 'tagwatch-' + new Date().toISOString().slice(0, 10) + '.' + ext;
   return { source, fromText, fromJSON, fromAny, toText, toJSON, merge, groupsOf, fileName };
 });

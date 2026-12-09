@@ -35,7 +35,7 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository_owner }}/softmonitor
+          images: ghcr.io/${{ github.repository_owner }}/tagwatch
           flavor: latest=false
           tags: |
             type=semver,pattern={{version}}
@@ -54,10 +54,10 @@ jobs:
         with:
           context: docker
           platforms: linux/amd64
-          tags: softmonitor:latest
-          outputs: type=docker,dest=softmonitor-image-amd64.tar
+          tags: tagwatch:latest
+          outputs: type=docker,dest=tagwatch-image-amd64.tar
       - name: Приложить tar к релизу
         if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.release.tag_name }}" softmonitor-image-amd64.tar extension/dist/*.zip --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" tagwatch-image-amd64.tar extension/dist/*.zip --clobber

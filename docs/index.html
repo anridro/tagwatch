@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Софтмонитор</title>
-<meta name="claude:search" content="Софтмонитор: локальная страница, которая следит за репозиториями GitHub и показывает последнюю версию релиза, дату выхода и платформы, для которых есть сборки (Windows, macOS, Linux, Android, iOS). Список репозиториев редактируется прямо на странице, новые релизы подсвечиваются. Похоже на трекер обновлений или RSS для релизов.">
+<title>Tagwatch</title>
+<meta name="claude:search" content="Tagwatch: локальная страница, которая следит за репозиториями GitHub и показывает последнюю версию релиза, дату выхода и платформы, для которых есть сборки (Windows, macOS, Linux, Android, iOS). Список репозиториев редактируется прямо на странице, новые релизы подсвечиваются. Похоже на трекер обновлений или RSS для релизов.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -63,7 +63,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
 </head>
 <body>
 <main class="band">
-  <h1>Софтмонитор</h1>
+  <h1>Tagwatch</h1>
   <p class="sub">Следит за обновлениями программ на GitHub. Последняя версия, дата выхода и платформы, для которых в релизе есть сборки.</p>
   <form id="add">
     <input id="inp" placeholder="Ссылка GitHub, owner/repo, ссылка Obtainium или на файл в репозитории" aria-label="Репозиторий" autocomplete="off">
@@ -78,10 +78,23 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
     <button type="button" id="notif">Включить уведомления</button>
     <button type="button" id="tokbtn">Токен GitHub</button>
     <button type="button" id="iobtn">Импорт и экспорт</button>
+    <button type="button" id="dlbtn">Автоскачивание</button>
   </div>
+  <section id="dlp" class="io" hidden>
+    <h3>Автоскачивание новых версий</h3>
+    <p class="kind">Когда выходит новая версия, страница скачивает её файлы в папку загрузок браузера. Работает, пока страница открыта. Сохранять в произвольную папку страница не может: GitHub не разрешает сайтам читать файлы релизов напрямую. Для своей папки поставьте расширение (подпапка в «Загрузках») или Docker-версию (любая папка на NAS). Браузер может один раз спросить разрешение на скачивание нескольких файлов: разрешите. Кнопка «Скачать» на карточке скачивает текущую версию вручную.</p>
+    <div class="tools"><label><input type="checkbox" id="dlon" style="min-height:auto;flex:none"> Скачивать новые версии автоматически</label></div>
+    <div class="tools" id="dlplats"></div>
+    <div class="tools">
+      <input id="dlarch" placeholder="Архитектуры: x64, arm64 (пусто: любые)" style="flex:0 1 260px" aria-label="Архитектуры">
+      <input id="dlmask" placeholder="Маска файла: \.apk$|\.exe$" style="flex:0 1 220px" aria-label="Маска имени файла">
+      <button type="button" id="dlsave" class="pri">Сохранить</button>
+    </div>
+    <p class="kind">Файл без пометки архитектуры подходит всегда. Контрольные суммы и подписи не скачиваются.</p>
+  </section>
   <section id="io" class="io" hidden>
     <h3>Импорт и экспорт</h3>
-    <p class="kind">Экспорт: отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Софтмонитора хранит то же самое для резервной копии. Токен в экспорт не попадает.</p>
+    <p class="kind">Экспорт: отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Tagwatch хранит то же самое для резервной копии. Токен в экспорт не попадает.</p>
     <div id="iogroups" class="tools"></div>
     <div class="tools">
       <button type="button" id="ioshow">Показать текстом</button>
@@ -89,7 +102,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
       <button type="button" id="iotxt">Скачать .txt</button>
       <button type="button" id="iojson">Скачать .json</button>
     </div>
-    <p class="kind" style="margin-top:16px">Импорт: вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Софтмонитора, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже.</p>
+    <p class="kind" style="margin-top:16px">Импорт: вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Tagwatch, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже.</p>
     <textarea id="iotext" aria-label="Список ссылок" spellcheck="false" placeholder="# Группа&#10;owner/repo&#10;https://github.com/owner/repo&#10;obtainium://app/…"></textarea>
     <div class="tools">
       <button type="button" id="iofilebtn">Открыть файл…</button><input type="file" id="iofile" accept=".json,.txt,text/plain,application/json" multiple hidden>
@@ -103,7 +116,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
   <details id="tokhelp"><summary>Где взять токен GitHub</summary><ol>
 <li>Войдите на github.com (подойдёт бесплатный аккаунт).</li>
 <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</a>.</li>
-<li>Имя любое, например «Софтмонитор». Срок действия любой, например 1 год.</li>
+<li>Имя любое, например «Tagwatch». Срок действия любой, например 1 год.</li>
 <li>В «Repository access» выберите <b>Public repositories (read-only)</b>. Больше никаких прав не нужно.</li>
 <li>Нажмите «Generate token», скопируйте строку <code>github_pat_…</code> (она показывается один раз) и вставьте её сюда через кнопку «Токен GitHub».</li>
 </ol><p>Токен хранится только в этом браузере и даёт лишь чтение публичных репозиториев.</p></details>
@@ -115,13 +128,69 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
   <footer>Без токена GitHub даёт 60 запросов в час с одного IP, а полная проверка списка тратит примерно по 1–2 запроса на ссылку. Токен (только чтение публичных репозиториев) поднимает лимит до 5000. Автопроверка работает, пока страница открыта; при открытии страница сама проверит всё, если с прошлой проверки прошло больше 30 минут. Всё хранится только в этом браузере.</footer>
 </main>
 <script>
-/* Софтмонитор: сортировка и вид списка (по группам или «острова» по платформам).
+/* Tagwatch: какие файлы релиза скачивать автоматически и куда класть.
+   Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/dl.js, docker/app/public/dl.js).
+
+   Настройки (opts):
+     on     — скачивать новые версии автоматически;
+     plats  — платформы: Windows, macOS, Linux, Android, iOS, Другое (файлы без явной платформы);
+     arch   — архитектуры через запятую (x64, arm64, arm32, x86, universal); пусто — любые.
+              Файл без пометки архитектуры подходит всегда;
+     mask   — регулярное выражение для имени файла (например \.apk$|\.exe$); пусто — любое;
+     keep   — сколько последних версий хранить в папке программы (0 — все; только Docker).
+   Раскладка: <папка>/<программа>/<версия>/<файл>. */
+(function (root) {
+  const PLATS = ['Windows', 'macOS', 'Linux', 'Android', 'iOS', 'Другое'];
+  const PLAT = [
+    ['Windows', n => /\.(exe|msi|msix|msixbundle|appx|appxbundle)$/.test(n) || /(^|[-_. ])(win|windows|win32|win64|winx64)([-_. 0-9]|$)/.test(n)],
+    ['macOS', n => /\.(dmg|pkg)$/.test(n) || /(mac|macos|osx|darwin|apple)/.test(n)],
+    ['Linux', n => /\.(deb|rpm|appimage|flatpak|snap|pkg\.tar\.zst)$/.test(n) || /linux/.test(n)],
+    ['Android', n => /\.(apk|aab)$/.test(n) || /android/.test(n)],
+    ['iOS', n => /\.ipa$/.test(n) || /(^|[-_. ])ios([-_. ]|$)/.test(n)],
+  ];
+  const ARCH = [['x64', /(x86[-_]?64|amd64|x64|win64)/], ['arm64', /(arm[-_]?64|aarch64|arm64v8)/], ['arm32', /(armv7|arm32|armeabi|armhf)/], ['x86', /(i[3-6]86|x86(?![-_]?64)|win32)/], ['universal', /universal/]];
+  const SKIP = /\.(sha256|sha512|sha1|md5|sig|asc|blockmap|txt|json|yml|yaml|sum)$|checksums?|sha256sums/;
+  const DEFAULTS = { on: false, plats: ['Windows', 'Android'], arch: '', mask: '', keep: 3 };
+
+  function platformOf(name) {
+    const n = name.toLowerCase();
+    for (const [p, t] of PLAT) { if (p === 'Windows' && /darwin/.test(n) && !/\.(exe|msi)$/.test(n)) continue; if (t(n)) return p; }
+    return 'Другое';
+  }
+  const archOf = name => ARCH.filter(([, r]) => r.test(name.toLowerCase())).map(([a]) => a);
+  function norm(o) {
+    o = Object.assign({}, DEFAULTS, o || {});
+    o.plats = (Array.isArray(o.plats) ? o.plats : String(o.plats || '').split(/[,\s]+/)).filter(p => PLATS.includes(p));
+    o.keep = Math.max(0, Math.floor(+o.keep || 0)); o.on = !!o.on;
+    o.arch = String(o.arch || '').trim(); o.mask = String(o.mask || '').trim();
+    return o;
+  }
+  /* Файлы релиза, подходящие под настройки. assets: [{name, url, size, id?}] */
+  function pick(assets, opts) {
+    const o = norm(opts), want = o.arch.toLowerCase().split(/[,\s]+/).filter(Boolean);
+    let rx = null; if (o.mask) try { rx = new RegExp(o.mask, 'i'); } catch (e) { rx = /$^/; }
+    return (assets || []).filter(a => {
+      const n = String(a.name || ''); if (!n || SKIP.test(n.toLowerCase())) return false;
+      if (!o.plats.includes(platformOf(n))) return false;
+      if (want.length) { const has = archOf(n); if (has.length && !has.some(h => want.includes(h)) && !has.includes('universal')) return false; }
+      return !rx || rx.test(n);
+    });
+  }
+  const safe = s => String(s == null ? '' : s).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 100) || '_';
+  /* Относительный путь файла: программа/версия/файл */
+  const relPath = (label, tag, name) => [safe(label), safe(tag), safe(name)];
+  const api = { PLATS, DEFAULTS, norm, pick, platformOf, archOf, safe, relPath };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TagwatchDL = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Tagwatch: сортировка и вид списка (по группам или «острова» по платформам).
    Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/view.js, docker/app/public/view.js).
    Настройки вида хранятся в localStorage браузера. */
 (function (root) {
   const SORTS = [['added', 'Дата добавления'], ['updated', 'Дата обновления'], ['name', 'Алфавит']];
   const ISLANDS = ['Android', 'Windows', 'Linux', 'macOS', 'Разное'];
-  const LS = 'softmonitor.view';
+  const LS = 'tagwatch.view';
   function load() { try { return Object.assign({ sort: 'added', dir: 'desc', mode: 'groups' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { sort: 'added', dir: 'desc', mode: 'groups' }; } }
   function save(v) { try { localStorage.setItem(LS, JSON.stringify(v)); } catch (e) {} }
 
@@ -175,23 +244,23 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
   }
   const CSS = '.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.vbar .vlabel{color:var(--mute);margin-left:4px}.vbar button{min-height:36px;padding:0 12px;font-size:14px;font-weight:600}.vbar button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:transparent}';
   const api = { make, CSS, ISLANDS };
-  if (typeof module === 'object' && module.exports) module.exports = api; else root.SoftmonitorView = api;
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TagwatchView = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 </script>
 <script>
-/* Софтмонитор: единый формат импорта и экспорта списка ссылок.
+/* Tagwatch: единый формат импорта и экспорта списка ссылок.
    Один и тот же код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/io.js, docker/app/io.js).
 
    Форматы, которые понимает импорт:
    1. Текст: по ссылке в строке (можно несколько через пробел), строка «# Название» начинает группу.
       Подходят owner/repo, ссылки GitHub (репозиторий, релизы, файл или папка), Gitea/Codeberg, obtainium://, любые сайты.
-   2. JSON Софтмонитора: {"app":"softmonitor","version":1,"groups":{"Группа":["ссылка",…]}}
+   2. JSON Tagwatch: {"app":"tagwatch","version":1,"groups":{"Группа":["ссылка",…]}}
       (старый вид {"items":[{"src","group"}]} тоже читается).
    3. Резервная копия Obtainium (Настройки → Экспорт): {"apps":[{id,url,name,additionalSettings,categories}]}.
    4. Просто JSON-массив ссылок или объектов {src|url, group}. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory;
-  else root.SoftmonitorIO = factory;
+  else root.TagwatchIO = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function makeIO(parse, key, defaultGroup) {
   const DG = defaultGroup || 'Мои';
   const group = it => it.group || DG;
@@ -257,7 +326,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
   function toJSON(items, groups) {
     const its = pick(items, groups), out = {};
     for (const g of groupsOf(its)) out[g] = its.filter(i => group(i) === g).map(source);
-    return JSON.stringify({ app: 'softmonitor', version: 1, exported: new Date().toISOString(), groups: out }, null, 2) + '\n';
+    return JSON.stringify({ app: 'tagwatch', version: 1, exported: new Date().toISOString(), groups: out }, null, 2) + '\n';
   }
   /* Объединение без дублей (mode 'merge') или замена (mode 'replace'). Возвращает новый список и число добавленных. */
   function merge(current, incoming, mode) {
@@ -267,7 +336,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
     for (const it of incoming) if (!items.some(o => key(o) === key(it))) { items.push(stamp(it, added)); added++; }
     return { items, added, skipped: incoming.length - added };
   }
-  const fileName = ext => 'softmonitor-' + new Date().toISOString().slice(0, 10) + '.' + ext;
+  const fileName = ext => 'tagwatch-' + new Date().toISOString().slice(0, 10) + '.' + ext;
   return { source, fromText, fromJSON, fromAny, toText, toJSON, merge, groupsOf, fileName };
 });
 </script>
@@ -335,7 +404,7 @@ async function api(url,gh){
   return r.json();
 }
 const commitInfo=c=>({tag:c.sha.slice(0,7),name:(c.commit.message||'').split('\n')[0],date:c.commit.committer.date,url:c.html_url,commit:true});
-const relInfo=rel=>({tag:rel.tag_name,name:rel.name,date:rel.published_at||rel.created_at,url:rel.html_url,pre:rel.prerelease,assets:(rel.assets||[]).map(a=>({name:a.name,url:a.browser_download_url,size:a.size}))});
+const relInfo=rel=>({tag:rel.tag_name,name:rel.name,date:rel.published_at||rel.created_at,url:rel.html_url,pre:rel.prerelease,assets:(rel.assets||[]).map(a=>({name:a.name,url:a.browser_download_url,size:a.size,api:a.url&&/^https:\/\/api\.github\.com\//.test(a.url)?a.url:undefined}))});
 async function fetchItem(it){
   const G='https://api.github.com/repos/'+it.repo;
   if(it.kind==='ghpath'){const c=await api(G+'/commits?per_page=1&path='+encodeURIComponent(it.path),1);if(!c.length)throw new Error('файл не найден');return {...commitInfo(c[0]),note:'последнее изменение '+it.path}}
@@ -353,11 +422,11 @@ async function fetchItem(it){
 async function checkAll(){
   const list=items.filter(i=>i.kind!=='link');
   $('status').textContent='Проверяю '+list.length+' источников…';
-  const fresh=[];
+  const fresh=[],freshIt=[];
   for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(async it=>{
     const k=key(it);
     try{const d=await fetchItem(it);const old=data[k];d.checked=Date.now();
-      if(seen[k]&&seen[k]!==d.tag){d.isNew=true;if(!old||old.tag!==d.tag)fresh.push(label(it)+' → '+d.tag)}else d.isNew=!!(old&&old.isNew&&old.tag===d.tag);
+      if(seen[k]&&seen[k]!==d.tag){d.isNew=true;if(!old||old.tag!==d.tag){fresh.push(label(it)+' → '+d.tag);freshIt.push(it)}}else d.isNew=!!(old&&old.isNew&&old.tag===d.tag);
       if(!seen[k])seen[k]=d.tag;data[k]=d;
     }catch(e){data[k]={...(data[k]||{}),error:e.message}}
     render();
@@ -366,9 +435,10 @@ async function checkAll(){
   const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   $('status').textContent='Проверено в '+t+(fresh.length?'. Новое: '+fresh.join(', '):'. Нового нет')+'.'+(load('left',null)!=null?' Осталось запросов GitHub: '+load('left')+'.':'');
   if(fresh.length)notify(fresh);
+  if(freshIt.length&&dlOpts().on)dlAuto(freshIt);
 }
 function notify(list){
-  document.title='('+list.length+') Софтмонитор';
+  document.title='('+list.length+') Tagwatch';
   try{if('Notification' in window&&Notification.permission==='granted')new Notification('Новые версии',{body:list.join('\n')})}catch(e){}
 }
 const label=it=>it.title||(it.kind==='ghpath'?it.repo+' / '+it.path.split('/').pop():it.repo||it.url);
@@ -385,8 +455,8 @@ function card(it){
     <div class="top"><a class="repo" href="${esc(home(it))}">${esc(label(it))}</a>
     ${d.tag?`<a class="ver" href="${esc(d.url)}" style="text-decoration:none">${esc(d.commit?'коммит '+d.tag:d.tag)}</a><span class="date">${fmtDate(d.date)}, ${ago(d.date)}</span>`:'<span class="date">ещё не проверялся</span>'}
     ${d.pre?'<span class="pre">pre-release</span>':''}${d.isNew?`<button class="badge" data-ack="${i}" title="Отметить как просмотренное" style="min-height:28px;border:0">новое</button>`:''}
-    <button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}">Удалить</button></div>
-    ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
+    ${d.assets&&d.assets.length&&!d.commit?`<button class="x" data-dl="${i}" title="Скачать файлы этой версии">Скачать</button>`:''}<button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}"${d.assets&&d.assets.length&&!d.commit?' style="margin-left:0"':''}>Удалить</button></div>
+    ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${d.downloaded?`<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.n}</p>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
 }
 function render(){
   if(!items.length){$('list').innerHTML='<p class="empty">Список пуст. Добавьте ссылку выше.</p>';return}
@@ -397,8 +467,9 @@ function render(){
 }
 $('list').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
+  const dlb=e.target.closest('[data-dl]');if(dlb){dlb.disabled=true;$('status').textContent='Скачиваю…';dlVersion(items[+dlb.dataset.dl],true).then(r=>{$('status').textContent=r.total?'Скачано файлов: '+r.n+' из '+r.total+(r.where?', папка '+r.where:'')+'.':'Нет файлов под выбранные платформы, архитектуры и маску (настройки в «Автоскачивании»).'},err=>{$('status').textContent='Не удалось скачать: '+err.message}).finally(()=>{dlb.disabled=false});return}
   if(del){const it=items[+del.dataset.del];items.splice(+del.dataset.del,1);delete data[key(it)];delete seen[key(it)];save('items',items);save('data2',data);save('seen2',seen);render();warn()}
-  if(ack){const k=key(items[+ack.dataset.ack]);data[k].isNew=false;seen[k]=data[k].tag;save('data2',data);save('seen2',seen);document.title='Софтмонитор';render()}
+  if(ack){const k=key(items[+ack.dataset.ack]);data[k].isNew=false;seen[k]=data[k].tag;save('data2',data);save('seen2',seen);document.title='Tagwatch';render()}
 });
 $('add').addEventListener('submit',async e=>{
   e.preventDefault();
@@ -425,8 +496,8 @@ $('tokbtn').addEventListener('click',()=>{
   f.addEventListener('submit',e=>{e.preventDefault();token=f.querySelector('input').value.trim();save('token',token);f.remove();$('tokbtn').hidden=false;$('status').textContent=token?'Токен сохранён в этом браузере.':'Токен удалён.';warn()});
 });
 
-/* Импорт и экспорт (общий формат, см. SoftmonitorIO выше) */
-const IO=SoftmonitorIO(parse,key);
+/* Импорт и экспорт (общий формат, см. TagwatchIO выше) */
+const IO=TagwatchIO(parse,key);
 const grp=i=>i.group||'Мои';
 function ioGroups(){const box=$('iogroups'),off=new Set([...box.querySelectorAll('input:not(:checked)')].map(c=>c.value));
   box.innerHTML=IO.groupsOf(items).map(g=>`<label><input type="checkbox" value="${esc(g)}" ${off.has(g)?'':'checked'} style="min-height:auto;flex:none"> ${esc(g)} (${items.filter(i=>grp(i)===g).length})</label>`).join('')||'Список пуст.'}
@@ -458,7 +529,27 @@ $('iodef').addEventListener('click',()=>ioApply(defaults(),'merge'));
 $('iofilebtn').addEventListener('click',()=>$('iofile').click());
 $('iofile').addEventListener('change',async()=>{const fs=[...$('iofile').files];if(!fs.length)return;const parts=await Promise.all(fs.map(f=>f.text()));$('iofile').value='';
   $('iotext').value=parts.length===1?parts[0]:parts.map(p=>IO.toText(IO.fromAny(p,$('iogroup').value.trim()||'Мои'))).join('\n');ioPreview();$('status').textContent='Файл загружен в поле. Нажмите «Добавить без дублей» или «Заменить весь список».'});
-const V=SoftmonitorView.make({label,updated:it=>{const d=data[key(it)];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=data[key(it)];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
+/* Автоскачивание в «Загрузки» браузера. Писать в свою папку нельзя: файлы релизов GitHub отдаёт без CORS. */
+const dlOpts=()=>TagwatchDL.norm(load('dl',{}));
+function plainDownload(a){const l=document.createElement('a');l.href=a.url;l.download=a.name;l.rel='noopener';document.body.append(l);l.click();l.remove()}
+async function dlVersion(it,manual){
+  const k=key(it),d=data[k];if(!d||d.commit||!d.assets||!d.assets.length)return {n:0,total:0};
+  const files=TagwatchDL.pick(d.assets,dlOpts());if(!files.length)return {n:0,total:0};
+  const prog=TagwatchDL.safe(label(it)),hist=load('dlHist',{}),h=hist[prog]||[];
+  if(!manual&&h.includes(d.tag))return {n:0,total:files.length};
+  let n=0;for(const a of files){plainDownload(a);n++;await new Promise(r=>setTimeout(r,600))}
+  hist[prog]=[d.tag,...h.filter(x=>x!==d.tag)].slice(0,20);save('dlHist',hist);
+  data[k]={...d,downloaded:{tag:d.tag,n}};save('data2',data);render();
+  return {n,total:files.length,where:'«Загрузки» браузера'};
+}
+async function dlAuto(list){let done=0;for(const it of list)done+=(await dlVersion(it,false)).n;if(done)$('status').textContent+=' Скачано файлов: '+done+'.'}
+function dlFill(){const o=dlOpts();$('dlon').checked=o.on;$('dlarch').value=o.arch;$('dlmask').value=o.mask;
+  $('dlplats').innerHTML=TagwatchDL.PLATS.map(p=>`<label><input type="checkbox" value="${p}" ${o.plats.includes(p)?'checked':''} style="min-height:auto;flex:none"> ${p==='Другое'?'Другое (без явной платформы)':p}</label>`).join('')}
+$('dlbtn').addEventListener('click',()=>{$('dlp').hidden=!$('dlp').hidden;if(!$('dlp').hidden)dlFill()});
+$('dlsave').addEventListener('click',()=>{const o={on:$('dlon').checked,arch:$('dlarch').value,mask:$('dlmask').value,plats:[...$('dlplats').querySelectorAll('input:checked')].map(c=>c.value)};
+  if(o.mask)try{new RegExp(o.mask)}catch(e){$('status').textContent='Маска не похожа на регулярное выражение: '+e.message;return}
+  save('dl',TagwatchDL.norm(o));$('status').textContent='Настройки скачивания сохранены'+(o.on?'. Новые версии будут скачиваться, пока страница открыта.':'.')});
+const V=TagwatchView.make({label,updated:it=>{const d=data[key(it)];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=data[key(it)];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
 V.bar($('vbar'),render);
 render();schedule();
 if(Date.now()-load('last',0)>Math.min(+$('every').value||30,30)*6e4)checkAll();else $('status').textContent='Последняя проверка: '+new Date(load('last',0)).toLocaleString('ru-RU')+'. Нажмите «Проверить сейчас», чтобы обновить.';

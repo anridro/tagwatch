@@ -1,5 +1,5 @@
 'use strict';
-// Софтмонитор для NAS: сервер без внешних зависимостей (только Node.js).
+// Tagwatch для NAS: сервер без внешних зависимостей (только Node.js).
 // Сам проверяет релизы по расписанию, хранит всё в DATA_DIR/state.json,
 // отдаёт веб-интерфейс и шлёт уведомления (Telegram, ntfy, Gotify, webhook).
 const http = require('node:http');
@@ -11,6 +11,8 @@ const env = process.env;
 const PORT = +env.PORT || 8080;
 const DATA_DIR = env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
+const DL_DIR = env.DOWNLOAD_DIR || '/downloads';
+const DL = require('./public/dl.js');
 const GH_API = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
 const PUBLIC = path.join(__dirname, 'public');
 const INTERVALS = [0, 1, 5, 15, 30, 60, 180, 360, 720, 1440, 2880, 4320, 10080];
@@ -27,13 +29,15 @@ function dropPrivileges() {
     for (const f of [DATA_DIR, ...fs.readdirSync(DATA_DIR).map(n => path.join(DATA_DIR, n))]) {
       try { fs.chownSync(f, uid, gid); } catch (e) { /* например, сетевой том без chown */ }
     }
+    // папка загрузок: только её корень, содержимое не трогаем (там могут быть чужие файлы)
+    try { fs.mkdirSync(DL_DIR, { recursive: true }); if (fs.statSync(DL_DIR).uid === 0) fs.chownSync(DL_DIR, uid, gid); } catch (e) { }
     process.setgid(gid); process.setuid(uid);
     log(`работаю от пользователя ${uid}:${gid}`);
   } catch (e) { log('не удалось сменить пользователя, остаюсь root:', e.message); }
 }
 dropPrivileges();
 
-/* ---------- список по умолчанию (как в softmonitor.html) ---------- */
+/* ---------- список по умолчанию (как в tagwatch.html) ---------- */
 const DEF = {
   'Программы': ['ImranR98/Obtainium', 'JunkFood02/Seal', 'yt-dlp/yt-dlp', 'localsend/localsend', 'obsproject/obs-studio', 'AdguardTeam/AdGuardHome'],
   'Примеры других источников': ['https://codeberg.org/forgejo/forgejo/releases', 'https://github.com/github/gitignore/blob/main/Node.gitignore']
@@ -81,11 +85,12 @@ function envInterval() {
 }
 let S = {
   items: null, seen: {}, data: {}, last: 0, left: null, lastResult: '',
-  settings: { every: envInterval(), pre: envBool(env.INCLUDE_PRERELEASE), token: '', notify: {} },
+  settings: { every: envInterval(), pre: envBool(env.INCLUDE_PRERELEASE), token: '', notify: {},
+    dl: DL.norm({ on: envBool(env.DOWNLOAD_ENABLED), plats: env.DOWNLOAD_PLATFORMS || DL.DEFAULTS.plats, arch: env.DOWNLOAD_ARCH || '', mask: env.DOWNLOAD_MASK || '', keep: env.DOWNLOAD_KEEP != null && env.DOWNLOAD_KEEP !== '' ? +env.DOWNLOAD_KEEP : 3 }) },
 };
 try {
   const loaded = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-  S = { ...S, ...loaded, settings: { ...S.settings, ...(loaded.settings || {}), notify: { ...(loaded.settings || {}).notify } } };
+  S = { ...S, ...loaded, settings: { ...S.settings, ...(loaded.settings || {}), notify: { ...(loaded.settings || {}).notify }, dl: DL.norm({ ...S.settings.dl, ...((loaded.settings || {}).dl || {}) }) } };
   log(`состояние загружено: ${(S.items || []).length} записей`);
 } catch (e) { if (e.code !== 'ENOENT') log('state.json не прочитан, начинаю заново:', e.message); }
 if (!Array.isArray(S.items)) {
@@ -118,7 +123,7 @@ const nf = k => (S.settings.notify[k] ?? '') !== '' ? S.settings.notify[k] : (en
 
 /* ---------- запросы ---------- */
 async function api(url, gh) {
-  const h = { 'User-Agent': 'softmonitor-docker' };
+  const h = { 'User-Agent': 'tagwatch-docker' };
   if (gh) { h.Accept = 'application/vnd.github+json'; const t = tokenNow(); if (t) h.Authorization = 'Bearer ' + t; }
   let r;
   try { r = await fetch(url, { headers: h, signal: AbortSignal.timeout(25000) }); }
@@ -183,9 +188,50 @@ function checkAll(reason) {
     S.lastResult = (fresh.length ? 'Новое: ' + (names.length > 5 ? names.length + ' (' + names.slice(0, 4).join(', ') + ' и ещё ' + (names.length - 4) + ')' : names.join(', ')) : 'Нового нет') + (errs ? `. Ошибок: ${errs}` : '');
     log('готово.', S.lastResult, S.left != null ? `Осталось запросов GitHub: ${S.left}` : '');
     persist();
+    if (fresh.length && S.settings.dl.on) await downloadFresh(fresh);
     if (fresh.length) await notifyAll(fresh);
   })().finally(() => { running = null; progress = null; schedule(); });
   return running;
+}
+
+/* ---------- автоскачивание новых версий в DL_DIR/<программа>/<версия>/ ---------- */
+let dlRunning = 0;
+async function downloadFile(url, dest) {
+  const tmp = dest + '.part';
+  const h = { 'User-Agent': 'tagwatch' };
+  const r = await fetch(url, { headers: h, redirect: 'follow' });
+  if (!r.ok || !r.body) throw new Error('ошибка ' + r.status);
+  const { Readable } = require('node:stream'); const { pipeline } = require('node:stream/promises');
+  await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmp));
+  fs.renameSync(tmp, dest);
+}
+function prune(dir, keep) {
+  if (!keep) return;
+  let vs = []; try { vs = fs.readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => ({ n: e.name, t: fs.statSync(path.join(dir, e.name)).mtimeMs })); } catch (e) { return; }
+  vs.sort((a, b) => b.t - a.t);
+  for (const v of vs.slice(keep)) { try { fs.rmSync(path.join(dir, v.n), { recursive: true, force: true }); log(`загрузки: удалена старая версия ${path.basename(dir)}/${v.n}`); } catch (e) { } }
+}
+/* Скачивает подходящие файлы версии d программы it. Возвращает число скачанных файлов. */
+async function downloadItem(it, d, opts) {
+  const o = DL.norm(opts || S.settings.dl);
+  const files = DL.pick(d.assets, o); if (!files.length) return 0;
+  const [prog, ver] = DL.relPath(label(it), d.tag, '');
+  const dir = path.join(DL_DIR, prog, ver); fs.mkdirSync(dir, { recursive: true });
+  let n = 0;
+  for (const a of files) {
+    const dest = path.join(dir, DL.safe(a.name));
+    if (fs.existsSync(dest) && (!a.size || fs.statSync(dest).size === a.size)) continue;
+    try { await downloadFile(a.url, dest); n++; log(`загрузки: ${prog}/${ver}/${a.name}`); }
+    catch (e) { log(`загрузки: не удалось скачать ${a.name}: ${e.message}`); try { fs.rmSync(dest + '.part', { force: true }); } catch (x) { } }
+  }
+  const k = key(it); if (S.data[k]) S.data[k].downloaded = { tag: d.tag, files: files.map(f => f.name), at: Date.now() };
+  prune(path.join(DL_DIR, prog), o.keep); persist();
+  return n;
+}
+async function downloadFresh(fresh) {
+  dlRunning++;
+  try { for (const { it, d } of fresh) if (!d.commit && d.assets) { const n = await downloadItem(it, d); if (n) d.dlCount = n; } }
+  finally { dlRunning--; }
 }
 
 /* ---------- расписание ---------- */
@@ -201,11 +247,11 @@ function schedule() {
 /* ---------- уведомления ---------- */
 function message(fresh) {
   const title = fresh.length === 1 ? 'Новая версия: ' + label(fresh[0].it) : 'Новые версии: ' + fresh.length;
-  const lines = fresh.map(({ it, d }) => `• ${label(it)} → ${d.commit ? 'коммит ' + d.tag : d.tag}\n  ${d.url || home(it)}`);
+  const lines = fresh.map(({ it, d }) => `• ${label(it)} → ${d.commit ? 'коммит ' + d.tag : d.tag}${d.dlCount ? ` (скачано файлов: ${d.dlCount})` : ''}\n  ${d.url || home(it)}`);
   return { title, text: lines.join('\n'), items: fresh.map(({ it, d }) => ({ name: label(it), group: it.group || '', version: d.tag, commit: !!d.commit, prerelease: !!d.pre, date: d.date, url: d.url || home(it) })) };
 }
 async function post(url, body, headers = {}) {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'softmonitor-docker', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': 'tagwatch-docker', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 200));
 }
 async function notifyAll(fresh) {
@@ -236,7 +282,8 @@ function publicState() {
   return {
     items: S.items.map((it, i) => ({ ...it, i, k: key(it), label: label(it), home: home(it) })),
     data: S.data, last: S.last, left: S.left, lastResult: S.lastResult, nextAt, running: progress,
-    settings: { every: S.settings.every, pre: S.settings.pre, token: S.settings.token ? 'ui' : env.GITHUB_TOKEN ? 'env' : '', notify: n },
+    downloading: dlRunning > 0, dlDir: DL_DIR,
+    settings: { dl: S.settings.dl, every: S.settings.every, pre: S.settings.pre, token: S.settings.token ? 'ui' : env.GITHUB_TOKEN ? 'env' : '', notify: n },
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
 }
@@ -273,6 +320,14 @@ const routes = {
     }
     persist(); return { added: added.length, ...publicState() };
   },
+  'POST /api/download': async b => {
+    const it = S.items.find(x => key(x) === b.k), d = it && S.data[b.k];
+    if (!d || !d.assets || d.commit) throw new Error('у этой записи нет файлов релиза');
+    dlRunning++;
+    try { const n = await downloadItem(it, d); const all = DL.pick(d.assets, S.settings.dl).length;
+      return { result: all ? `Скачано файлов: ${n}` + (all > n ? `, уже были: ${all - n}` : '') + `. Папка: ${path.join(DL_DIR, DL.relPath(label(it), d.tag, '')[0], DL.relPath(label(it), d.tag, '')[1])}` : 'Нет файлов под выбранные платформы, архитектуры и маску.', ...publicState() }; }
+    finally { dlRunning--; }
+  },
   'POST /api/delete': b => {
     const i = S.items.findIndex(it => key(it) === b.k);
     if (i >= 0) { S.items.splice(i, 1); delete S.data[b.k]; delete S.seen[b.k]; persist(); }
@@ -286,11 +341,12 @@ const routes = {
     if (b.every != null && INTERVALS.includes(+b.every)) S.settings.every = +b.every;
     if (b.pre != null) S.settings.pre = !!b.pre;
     if (typeof b.token === 'string') S.settings.token = b.token.trim();
+    if (b.dl && typeof b.dl === 'object') S.settings.dl = DL.norm({ ...S.settings.dl, ...b.dl });
     if (b.notify) for (const k in NOTIFY_FIELDS) if (typeof b.notify[k] === 'string') S.settings.notify[k] = b.notify[k].trim();
     persist(); schedule(); return publicState();
   },
   'POST /api/test-notify': async () => {
-    const res = await notifyAll([{ it: { title: 'Софтмонитор (тест)' }, d: { tag: 'v1.0', url: 'https://github.com/' } }]);
+    const res = await notifyAll([{ it: { title: 'Tagwatch (тест)' }, d: { tag: 'v1.0', url: 'https://github.com/' } }]);
     return { result: res.length ? res.join('; ') : 'Ни один канал уведомлений не настроен.' };
   },
   'POST /api/import': b => {
@@ -315,13 +371,13 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; cha
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname !== '/healthz' && !authed(req)) {
-    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Softmonitor", charset="UTF-8"' }); return res.end('Нужен вход');
+    res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Tagwatch", charset="UTF-8"' }); return res.end('Нужен вход');
   }
   const r = routes[req.method + ' ' + url.pathname];
   if (r) {
     try {
       // защита от CSRF: изменяющие запросы только из нашего же интерфейса
-      if (req.method === 'POST' && req.headers['x-softmonitor'] !== '1') return send(res, 403, { error: 'запрос не из интерфейса' });
+      if (req.method === 'POST' && req.headers['x-tagwatch'] !== '1') return send(res, 403, { error: 'запрос не из интерфейса' });
       const out = await r(req.method === 'POST' ? await readBody(req) : Object.fromEntries(url.searchParams));
       if (out && out.raw != null) { res.setHeader('Content-Disposition', `attachment; filename="${out.file}"`); return send(res, 200, out.raw, out.type); }
       return typeof out === 'string' ? send(res, 200, out, 'text/plain; charset=utf-8') : send(res, 200, out);
@@ -333,7 +389,7 @@ const server = http.createServer(async (req, res) => {
   fs.readFile(f, (e, buf) => e ? send(res, 404, 'Не найдено', 'text/plain; charset=utf-8') : send(res, 200, buf, MIME[path.extname(f)] || 'application/octet-stream'));
 });
 server.listen(PORT, () => {
-  log(`Софтмонитор слушает порт ${PORT}, данные в ${DATA_DIR}, интервал ${S.settings.every} мин, токен GitHub: ${tokenNow() ? 'есть' : 'нет'}, вход по паролю: ${AUTH_PASSWORD ? 'да' : 'нет'}`);
+  log(`Tagwatch слушает порт ${PORT}, данные в ${DATA_DIR}, интервал ${S.settings.every} мин, токен GitHub: ${tokenNow() ? 'есть' : 'нет'}, вход по паролю: ${AUTH_PASSWORD ? 'да' : 'нет'}`);
   const m = +S.settings.every;
   if (m && Date.now() - (S.last || 0) > Math.min(m, 30) * 60000) checkAll('при запуске'); else schedule();
 });

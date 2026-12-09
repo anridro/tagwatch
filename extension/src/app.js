@@ -1,4 +1,4 @@
-/* Полная страница Софтмонитора. Проверку делает фон; страница только читает и меняет хранилище. */
+/* Полная страница Tagwatch. Проверку делает фон; страница только читает и меняет хранилище. */
 const $ = id => document.getElementById(id);
 const {esc, key, label} = SM;
 let st = null, granted = new Set();
@@ -45,8 +45,8 @@ function card(it) {
     <div class="top"><a class="repo" href="${esc(SM.home(it))}" target="_blank" rel="noopener">${esc(label(it))}</a>
     ${d.tag ? `<a class="ver" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.commit ? 'коммит ' + d.tag : d.tag)}</a><span class="date">${SM.fmtDate(d.date)}, ${SM.ago(d.date)}</span>` : '<span class="date">ещё не проверялся</span>'}
     ${d.pre ? '<span class="pre">pre-release</span>' : ''}${d.isNew ? `<button class="badge" data-ack="${i}" title="Отметить как просмотренное">новое</button>` : ''}
-    <button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}">Удалить</button></div>
-    ${kind ? `<p class="kind">${esc(kind)}</p>` : ''}${chips ? `<div class="plats">${chips}</div>` : ''}${files}
+    ${d.assets && d.assets.length && !d.commit ? `<button class="x" data-dl="${esc(k)}" title="Скачать файлы этой версии">Скачать</button>` : ''}<button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}"${d.assets && d.assets.length && !d.commit ? ' style="margin-left:0"' : ''}>Удалить</button></div>
+    ${kind ? `<p class="kind">${esc(kind)}</p>` : ''}${chips ? `<div class="plats">${chips}</div>` : ''}${d.downloaded ? `<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.files.length}, ${new Date(d.downloaded.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>` : ''}${files}
     ${needPerm ? `<p class="err">Нужно разрешение на доступ к ${esc(it.host)}. <button class="link" data-perm="${i}">Разрешить</button></p>` : d.error ? `<p class="err">${esc(d.error)}</p>` : ''}</article>`;
 }
 
@@ -105,6 +105,11 @@ $('pre').addEventListener('change', () => { SM.set({pre: $('pre').checked}); chr
 $('notify').addEventListener('change', () => SM.set({notify: $('notify').checked}));
 
 $('list').addEventListener('click', async e => {
+  const dlb = e.target.closest('[data-dl]');
+  if (dlb) { dlb.disabled = true; status('Скачиваю…');
+    const r = await chrome.runtime.sendMessage({cmd: 'download', k: dlb.dataset.dl});
+    status(r.error ? r.error : r.total ? 'Отправлено в загрузки: ' + r.n + ' из ' + r.total + ' файлов, папка «' + r.folder + '».' : 'Нет файлов под выбранные платформы, архитектуры и маску (настройки в «Автоскачивании»).');
+    dlb.disabled = false; return; }
   const del = e.target.closest('[data-del]'), ack = e.target.closest('[data-ack]'), perm = e.target.closest('[data-perm]');
   if (perm) { const it = st.items[+perm.dataset.perm]; if (await askOrigins([it])) chrome.runtime.sendMessage({cmd:'check', only:[key(it)]}); else reload(); return; }
   const cur = await SM.get(['items','data','seen']);
@@ -127,7 +132,7 @@ $('tokform').addEventListener('submit', async e => {
 });
 
 /* Импорт и экспорт (общий формат: io.js) */
-const IO = SoftmonitorIO(SM.parse, SM.key);
+const IO = TagwatchIO(SM.parse, SM.key);
 $('iobtn').addEventListener('click', () => { $('io').hidden = !$('io').hidden; if (!$('io').hidden) ioGroups(); });
 function ioGroups() {
   const box = $('iogroups'), was = new Set([...box.querySelectorAll('input:not(:checked)')].map(c => c.value));
@@ -183,6 +188,19 @@ $('wipe2').addEventListener('click', wipe);
 $('hidewelcome').addEventListener('click', () => { $('welcome').hidden = true; history.replaceState(null, '', location.pathname); });
 
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local') reload(); });
-const V = SoftmonitorView.make({label: SM.label, updated: it => { const d = st.data[SM.key(it)]; return d && d.date ? Date.parse(d.date) : 0; }, platforms: it => { const d = st.data[SM.key(it)]; return d && d.assets ? Object.keys(SM.classify(d.assets)) : []; }});
+/* Автоскачивание */
+$('dlbtn').addEventListener('click', () => { $('dlp').hidden = !$('dlp').hidden; if (!$('dlp').hidden) dlFill(); });
+function dlFill() {
+  const o = {...TagwatchDL.norm(st.dl), folder: st.dl.folder || 'Tagwatch'};
+  $('dlon').checked = o.on; $('dlarch').value = o.arch; $('dlmask').value = o.mask; $('dlkeep').value = o.keep; $('dlfolder').value = o.folder;
+  $('dlplats').innerHTML = TagwatchDL.PLATS.map(p => `<label><input type="checkbox" value="${p}" ${o.plats.includes(p) ? 'checked' : ''}> ${p === 'Другое' ? 'Другое (без явной платформы)' : p}</label>`).join('');
+}
+$('dlsave').addEventListener('click', async () => {
+  const dl = {on: $('dlon').checked, arch: $('dlarch').value, mask: $('dlmask').value, keep: +$('dlkeep').value, plats: [...$('dlplats').querySelectorAll('input:checked')].map(c => c.value), folder: $('dlfolder').value.trim() || 'Tagwatch'};
+  if (dl.mask) try { new RegExp(dl.mask); } catch (e) { return status('Маска не похожа на регулярное выражение: ' + e.message); }
+  await SM.set({dl: {...TagwatchDL.norm(dl), folder: dl.folder}});
+  status('Настройки скачивания сохранены' + (dl.on ? '. Новые версии будут скачиваться автоматически.' : '.'));
+});
+const V = TagwatchView.make({label: SM.label, updated: it => { const d = st.data[SM.key(it)]; return d && d.date ? Date.parse(d.date) : 0; }, platforms: it => { const d = st.data[SM.key(it)]; return d && d.assets ? Object.keys(SM.classify(d.assets)) : []; }});
 V.bar($('vbar'), render);
 reload();

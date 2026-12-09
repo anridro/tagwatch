@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Софтмонитор</title>
+<title>Tagwatch</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a2540'/%3E%3Cpath d='M8 20l5-5 4 4 7-9' stroke='%238fd3ff' stroke-width='3' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='24' cy='10' r='3' fill='%23ff5c8a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
@@ -73,7 +73,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
 </head>
 <body>
 <main class="band">
-  <h1>Софтмонитор</h1>
+  <h1>Tagwatch</h1>
   <p class="sub">Следит за обновлениями программ на GitHub прямо на NAS: проверяет по расписанию, даже когда эта страница закрыта, и присылает уведомления о новых версиях.</p>
   <form id="add">
     <input id="inp" placeholder="Ссылка GitHub, owner/repo, ссылка Obtainium или на файл в репозитории" aria-label="Репозиторий" autocomplete="off">
@@ -94,7 +94,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
 
   <details class="panel" id="io"><summary>Импорт и экспорт списка</summary>
     <h3>Экспорт</h3>
-    <p class="hint">Отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Софтмонитора хранит то же самое для резервной копии. Токены и настройки в экспорт не попадают.</p>
+    <p class="hint">Отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Tagwatch хранит то же самое для резервной копии. Токены и настройки в экспорт не попадают.</p>
     <div id="iogroups" class="row"></div>
     <div class="row">
       <button type="button" id="ioshow">Показать текстом</button>
@@ -103,7 +103,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
       <button type="button" id="iojson">Скачать .json</button>
     </div>
     <h3>Импорт</h3>
-    <p class="hint">Вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Софтмонитора, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже. Тот же файл можно положить в папку <code>data</code> как <code>list.txt</code> или <code>list.json</code>: он будет взят при первом запуске.</p>
+    <p class="hint">Вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Tagwatch, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже. Тот же файл можно положить в папку <code>data</code> как <code>list.txt</code> или <code>list.json</code>: он будет взят при первом запуске.</p>
     <textarea id="iotext" aria-label="Список ссылок" spellcheck="false" placeholder="# Группа&#10;owner/repo&#10;https://github.com/owner/repo&#10;obtainium://app/…"></textarea>
     <div class="row">
       <button type="button" id="iofilebtn">Открыть файл…</button><input type="file" id="iofile" accept=".json,.txt,text/plain,application/json" multiple hidden>
@@ -114,6 +114,20 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
     <p id="iopreview" class="hint"></p>
   </details>
 
+  <details class="panel" id="dlp"><summary>Автоскачивание новых версий</summary>
+    <p class="hint">Когда выходит новая версия, контейнер сам скачивает её файлы в папку <code id="dldir">/downloads</code> (на NAS это папка, подключённая в docker-compose.yml) по схеме <code>программа/версия/файл</code>. Кнопка «Скачать» на карточке скачивает текущую версию вручную.</p>
+    <div class="row"><label class="chk"><input type="checkbox" id="dlon" style="min-height:auto;flex:none"> Скачивать новые версии автоматически</label></div>
+    <h3>Платформы</h3>
+    <div class="row" id="dlplats"></div>
+    <div class="grid">
+      <label>Архитектуры через запятую (пусто: любые)<input id="dlarch" autocomplete="off" placeholder="x64, arm64"></label>
+      <label>Маска имени файла, регулярное выражение (пусто: любое)<input id="dlmask" autocomplete="off" placeholder="\.apk$|\.exe$"></label>
+      <label>Сколько последних версий хранить (0: все)<input id="dlkeep" type="number" min="0" max="100"></label>
+    </div>
+    <div class="row"><button class="pri" type="button" id="dlsave">Сохранить</button></div>
+    <p class="hint">Файл без пометки архитектуры (например, просто app.apk) подходит всегда. Контрольные суммы и подписи не скачиваются. Для Obtainium-ссылок дополнительно действует их собственный фильтр файлов.</p>
+  </details>
+
   <details class="panel" id="setp"><summary>Настройки: токен GitHub и уведомления</summary>
     <h3>Токен GitHub</h3>
     <p class="hint" id="tokstate"></p>
@@ -121,7 +135,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
     <details><summary>Где взять токен GitHub</summary><ol>
       <li>Войдите на github.com (подойдёт бесплатный аккаунт).</li>
       <li>Откройте <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</a>.</li>
-      <li>Имя любое, например «Софтмонитор NAS». Срок действия любой, например 1 год.</li>
+      <li>Имя любое, например «Tagwatch NAS». Срок действия любой, например 1 год.</li>
       <li>В «Repository access» выберите <b>Public repositories (read-only)</b>. Больше никаких прав не нужно.</li>
       <li>Нажмите «Generate token», скопируйте строку <code>github_pat_…</code> и вставьте сюда (или в переменную <code>GITHUB_TOKEN</code> контейнера).</li>
     </ol></details>
@@ -133,7 +147,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
       <label>Chat ID<input data-n="tgChat" autocomplete="off" placeholder="123456789"></label>
     </div>
     <h3>ntfy</h3>
-    <p class="hint">Адрес темы целиком, например https://ntfy.sh/softmonitor-ваше-слово. Подпишитесь на эту тему в приложении ntfy.</p>
+    <p class="hint">Адрес темы целиком, например https://ntfy.sh/tagwatch-ваше-слово. Подпишитесь на эту тему в приложении ntfy.</p>
     <div class="grid">
       <label>Адрес темы<input data-n="ntfyUrl" autocomplete="off" placeholder="https://ntfy.sh/моя-тема"></label>
       <label>Токен доступа (если сервер закрытый)<input data-n="ntfyToken" type="password" autocomplete="off"></label>
@@ -156,10 +170,11 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
   <p id="status" role="status"></p>
   <div id="vbar" class="vbar"></div>
   <div id="list"></div>
-  <footer>Проверки выполняет сам контейнер на NAS, страница нужна только чтобы смотреть и настраивать. Без токена GitHub даёт 60 запросов в час с одного IP, полная проверка списка тратит около 25. С токеном лимит 5000. Все данные хранятся в папке /data контейнера. <span id="tz"></span></footer>
+  <footer>Проверки выполняет сам контейнер на NAS, страница нужна только чтобы смотреть и настраивать. Без токена GitHub даёт 60 запросов в час с одного IP, полная проверка тратит примерно по 1–2 запроса на ссылку. С токеном лимит 5000. Все данные хранятся в папке /data контейнера. <span id="tz"></span></footer>
 </main>
 <script src="io.js"></script>
 <script src="view.js"></script>
+<script src="dl.js"></script>
 <script>
 {
 const PLAT=[
@@ -176,7 +191,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let S={items:[],data:{},settings:{notify:{}}},poll=null;
 
 async function call(path,body){
-  const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Softmonitor':'1'},body:JSON.stringify(body)});
+  const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json','X-Tagwatch':'1'},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({error:'ошибка '+r.status}));
   if(!r.ok)throw new Error(j.error||('ошибка '+r.status));
   return j;
@@ -190,8 +205,9 @@ function apply(st){
   for(const el of document.querySelectorAll('[data-n]')){const n=S.settings.notify[el.dataset.n];if(!n)continue;
     if('set' in n){el.placeholder=n.set?(n.env?'задан в переменных контейнера':'задан, оставьте пустым чтобы не менять'):'не задан'}
     else{if(document.activeElement!==el)el.value=n.value;if(n.env)el.placeholder='из переменных: '+n.env}}
+  dlFill();
   $('tz').textContent=S.tz?'Часовой пояс контейнера: '+S.tz+'.':'';
-  const n=Object.values(S.data).filter(d=>d.isNew).length;document.title=(n?'('+n+') ':'')+'Софтмонитор';
+  const n=Object.values(S.data).filter(d=>d.isNew).length;document.title=(n?'('+n+') ':'')+'Tagwatch';
   clearTimeout(poll);poll=setTimeout(refreshState,S.running?1500:30000);
 }
 const dt=t=>new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
@@ -227,8 +243,8 @@ function card(it){
     <div class="top"><a class="repo" href="${esc(it.home)}" target="_blank" rel="noopener">${esc(it.label)}</a>
     ${d.tag?`<a class="ver" href="${esc(d.url)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(d.commit?'коммит '+d.tag:d.tag)}</a><span class="date">${fmtDate(d.date)}, ${ago(d.date)}</span>`:'<span class="date">ещё не проверялся</span>'}
     ${d.pre?'<span class="pre">pre-release</span>':''}${d.isNew?`<button class="badge" data-ack="${esc(it.k)}" title="Отметить как просмотренное" style="min-height:28px;border:0">новое</button>`:''}
-    <button class="x" data-del="${esc(it.k)}" aria-label="Удалить ${esc(it.label)}">Удалить</button></div>
-    ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
+    ${d.assets&&d.assets.length&&!d.commit?`<button class="x" data-dl="${esc(it.k)}" title="Скачать файлы этой версии в папку загрузок" style="margin-left:auto">Скачать</button>`:''}<button class="x"${d.assets&&d.assets.length&&!d.commit?' style="margin-left:0"':''} data-del="${esc(it.k)}" aria-label="Удалить ${esc(it.label)}">Удалить</button></div>
+    ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${d.downloaded?`<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.files.length}, ${dt(d.downloaded.at)}</p>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
 }
 function render(){
   const open=new Set([...document.querySelectorAll('#list details[open]')].map(x=>x.closest('.card')?.querySelector('[data-del]')?.dataset.del));
@@ -247,6 +263,8 @@ function warn(){const m=+S.settings.every,n=S.items.filter(i=>i.kind!=='link').l
 
 $('list').addEventListener('click',async e=>{
   const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
+  const dl=e.target.closest('[data-dl]');
+  if(dl){dl.disabled=true;$('status').textContent='Скачиваю…';try{const r=await call('api/download',{k:dl.dataset.dl});apply(r);$('status').textContent=r.result}catch(err){$('status').textContent=err.message}return}
   try{if(del)apply(await call('api/delete',{k:del.dataset.del}));if(ack)apply(await call('api/ack',{k:ack.dataset.ack}))}catch(err){$('status').textContent=err.message}
 });
 $('add').addEventListener('submit',async e=>{
@@ -279,7 +297,7 @@ async function ioText(){const u=ioUrl('txt');if(!u)return null;const r=await fet
 function ioSave(fmt){const u=ioUrl(fmt);if(!u)return;const a=document.createElement('a');a.href=u;a.download='';document.body.append(a);a.click();a.remove()}
 const ioCount=t=>t?String(t).split(/\r?\n/).filter(l=>l.trim()&&!l.trim().startsWith('#')).length:0;
 function ioPreview(){const v=$('iotext').value;if(!v.trim()){$('iopreview').textContent='';return}
-  try{const io=SoftmonitorIO((s,g)=>{s=s.trim();return /^(obtainium:\/\/|https?:\/\/|[\w.-]+\/[\w.-]+$)/.test(s)?{kind:'x',url:s,group:g}:null},it=>it.url);
+  try{const io=TagwatchIO((s,g)=>{s=s.trim();return /^(obtainium:\/\/|https?:\/\/|[\w.-]+\/[\w.-]+$)/.test(s)?{kind:'x',url:s,group:g}:null},it=>it.url);
     const its=io.fromAny(v,$('iogroup').value.trim()||'Мои');
     $('iopreview').textContent=its.length?'Похоже на ссылки: '+its.length+' (групп: '+io.groupsOf(its).length+'). Точный разбор и отбор дублей сделает контейнер.':'Ссылок не распознано.'}catch(e){$('iopreview').textContent=''}}
 async function ioImport(mode){const text=$('iotext').value;if(!text.trim()){$('status').textContent='Поле импорта пустое.';return}
@@ -299,7 +317,16 @@ $('iofile').addEventListener('change',async()=>{const fs=[...$('iofile').files];
   if(parts.length===1){$('iotext').value=parts[0];ioPreview();$('status').textContent='Файл загружен в поле. Нажмите «Добавить без дублей» или «Заменить весь список».';return}
   let add=0,tot=0;for(const text of parts){try{const r=await call('api/import',{text,mode:'merge',group:$('iogroup').value.trim()||'Мои'});add+=r.added;tot+=r.total;apply(r)}catch(e){}}
   ioGroups();$('status').textContent='Файлов: '+parts.length+'. Добавлено '+add+' из '+tot+' ссылок, дубли пропущены.'});
-const V=SoftmonitorView.make({label:it=>it.label,updated:it=>{const d=S.data[it.k];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=S.data[it.k];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
+/* Автоскачивание */
+let dlTouched=false;
+function dlFill(){const o=S.settings.dl;if(!o)return;$('dldir').textContent=S.dlDir||'/downloads';if(dlTouched)return;
+  $('dlon').checked=o.on;$('dlarch').value=o.arch;$('dlmask').value=o.mask;$('dlkeep').value=o.keep;
+  $('dlplats').innerHTML=TagwatchDL.PLATS.map(p=>`<label class="chk"><input type="checkbox" value="${p}" ${o.plats.includes(p)?'checked':''} style="min-height:auto;flex:none"> ${p==='Другое'?'Другое (без явной платформы)':p}</label>`).join('')}
+$('dlp').addEventListener('input',()=>dlTouched=true);
+$('dlsave').addEventListener('click',async()=>{const dl={on:$('dlon').checked,arch:$('dlarch').value,mask:$('dlmask').value,keep:+$('dlkeep').value,plats:[...$('dlplats').querySelectorAll('input:checked')].map(c=>c.value)};
+  if(dl.mask)try{new RegExp(dl.mask)}catch(e){$('status').textContent='Маска не похожа на регулярное выражение: '+e.message;return}
+  try{dlTouched=false;apply(await call('api/settings',{dl}));$('status').textContent='Настройки скачивания сохранены'+(dl.on?'. Новые версии будут скачиваться автоматически.':'.')}catch(e){$('status').textContent=e.message}});
+const V=TagwatchView.make({label:it=>it.label,updated:it=>{const d=S.data[it.k];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=S.data[it.k];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
 V.bar($('vbar'),render);
 refreshState();
 }

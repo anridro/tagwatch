@@ -1,14 +1,16 @@
-# Софтмонитор
+# Tagwatch
 
-Следит за выходом новых версий программ на GitHub (а также Gitea и Codeberg): показывает версию, дату релиза и для каких платформ есть сборки (Windows, macOS, Linux, Android и т. д.), отмечает новое и может присылать уведомления.
+Следит за выходом новых версий программ на GitHub (а также Gitea и Codeberg): показывает версию, дату релиза и для каких платформ есть сборки (Windows, macOS, Linux, Android и т. д.), отмечает новое, присылает уведомления и может сам скачивать новые версии в папку.
+
+> Раньше проект назывался «Софтмонитор».
 
 Три варианта, выбирайте удобный:
 
 | Вариант | Для кого | Где |
 |---|---|---|
-| **Веб-страница** | попробовать без установки | [открыть онлайн](https://anridro.github.io/softmonitor/) или скачать [`docs/index.html`](docs/index.html) и открыть в браузере |
+| **Веб-страница** | попробовать без установки | [открыть онлайн](https://anridro.github.io/tagwatch/) или скачать [`docs/index.html`](docs/index.html) и открыть в браузере |
 | **Расширение для браузера** | проверка в фоне, уведомления, счётчик на значке | Chrome / Edge / Яндекс / Opera и Firefox, архивы в [Releases](../../releases/latest) |
-| **Docker для NAS / сервера** | работает круглосуточно, уведомления в Telegram, ntfy, Gotify, webhook | `ghcr.io/anridro/softmonitor:latest` или tar-образ в [Releases](../../releases/latest) |
+| **Docker для NAS / сервера** | работает круглосуточно, уведомления в Telegram, ntfy, Gotify, webhook | `ghcr.io/anridro/tagwatch:latest` или tar-образ в [Releases](../../releases/latest) |
 
 Всё работает только у вас: список ссылок и настройки хранятся в браузере или в папке `data` контейнера, никаких серверов автора нет. Запросы идут напрямую к API GitHub/Gitea.
 
@@ -32,7 +34,7 @@
 
 - экспорт всего списка или отмеченных групп: текстом (скопировать или `.txt`) или в `.json`;
 - импорт пачкой из вставленного текста или файлов (можно несколько сразу), с объединением без дублей или заменой всего списка;
-- понимает текстовый список, JSON Софтмонитора, резервную копию Obtainium (Настройки → Экспорт) и ссылки `obtainium://`.
+- понимает текстовый список, JSON Tagwatch, резервную копию Obtainium (Настройки → Экспорт) и ссылки `obtainium://`.
 
 Текстовый формат: по ссылке в строке, строка `# Название` начинает группу.
 
@@ -45,7 +47,19 @@ https://github.com/AdguardTeam/AdGuardHome
 https://codeberg.org/forgejo/forgejo/releases
 ```
 
-JSON: `{"app":"softmonitor","version":1,"groups":{"Android":["https://github.com/ImranR98/Obtainium", …]}}`. Токен и настройки в экспорт не попадают. Файл, выгруженный из одной версии, подходит для любой другой; в Docker его можно положить в `data/list.txt` или `data/list.json` перед первым запуском.
+JSON: `{"app":"tagwatch","version":1,"groups":{"Android":["https://github.com/ImranR98/Obtainium", …]}}`. Токен и настройки в экспорт не попадают. Файл, выгруженный из одной версии, подходит для любой другой; в Docker его можно положить в `data/list.txt` или `data/list.json` перед первым запуском.
+
+## Автоскачивание новых версий
+
+Когда у программы выходит новая версия, Tagwatch может сразу скачать её файлы. Вы выбираете платформы (например, только Android и Windows), при желании архитектуры (`x64`, `arm64`…) и маску имени файла. Файлы раскладываются по схеме `программа/версия/файл`, контрольные суммы и подписи пропускаются. На каждой карточке есть кнопка «Скачать» для текущей версии.
+
+| Версия | Куда скачивает |
+|---|---|
+| Docker | в любую папку NAS, подключённую как `/downloads`; хранит последние N версий, старые удаляет |
+| Расширение | в подпапку папки «Загрузки» браузера (по умолчанию `Tagwatch`); тоже хранит N версий |
+| Веб-страница | в «Загрузки» браузера, пока страница открыта |
+
+Почему не в любую папку из браузера: расширениям браузер разрешает писать только внутри папки загрузок, а странице GitHub не отдаёт файлы релизов напрямую. Свою папку на диске даёт Docker-версия.
 
 ## Токен GitHub (по желанию)
 
@@ -53,14 +67,14 @@ JSON: `{"app":"softmonitor","version":1,"groups":{"Android":["https://github.com
 
 ## Веб-страница
 
-Откройте https://anridro.github.io/softmonitor/ или сохраните [`docs/index.html`](docs/index.html) и откройте файл в любом браузере. Проверка идёт, пока страница открыта.
+Откройте https://anridro.github.io/tagwatch/ или сохраните [`docs/index.html`](docs/index.html) и откройте файл в любом браузере. Проверка идёт, пока страница открыта.
 
 ## Расширение
 
 Скачайте архив для своего браузера из [последнего релиза](../../releases/latest):
 
-- `softmonitor-chrome-*.zip`: Chrome, Edge, Яндекс Браузер, Opera, Brave, Vivaldi;
-- `softmonitor-firefox-*.zip`: Firefox 140+.
+- `tagwatch-chrome-*.zip`: Chrome, Edge, Яндекс Браузер, Opera, Brave, Vivaldi;
+- `tagwatch-firefox-*.zip`: Firefox 140+.
 
 **Chrome и похожие:** распакуйте архив в постоянную папку → откройте `chrome://extensions` (`edge://extensions`, `browser://extensions`) → включите «Режим разработчика» → «Загрузить распакованное расширение» → выберите папку.
 
@@ -72,9 +86,9 @@ JSON: `{"app":"softmonitor","version":1,"groups":{"Android":["https://github.com
 
 ```yaml
 services:
-  softmonitor:
-    image: ghcr.io/anridro/softmonitor:latest
-    container_name: softmonitor
+  tagwatch:
+    image: ghcr.io/anridro/tagwatch:latest
+    container_name: tagwatch
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -88,7 +102,7 @@ services:
       # TELEGRAM_CHAT_ID: ""
 ```
 
-`docker compose up -d` и откройте `http://IP-сервера:8080`. Образ собран под amd64, arm64 и armv7. Без доступа к интернету можно импортировать `softmonitor-image-amd64.tar` из релиза.
+`docker compose up -d` и откройте `http://IP-сервера:8080`. Образ собран под amd64, arm64 и armv7. Без доступа к интернету можно импортировать `tagwatch-image-amd64.tar` из релиза.
 
 Все переменные и инструкции для TerraMaster, Synology, QNAP, Unraid, TrueNAS и Portainer: [docker/README.md](docker/README.md).
 
@@ -98,7 +112,8 @@ services:
 docs/        веб-страница (одним файлом), она же GitHub Pages
 extension/   расширение: src/ общий код, build.py собирает версии для Chrome и Firefox
 docker/      сервер на Node.js без зависимостей, Dockerfile, docker-compose.yml
-shared/      общий код импорта/экспорта (io.js) и сортировки (view.js); копии лежат в каждой версии
+shared/      общий код: импорт/экспорт (io.js), сортировка (view.js), отбор файлов для скачивания (dl.js);
+             копии лежат в каждой версии, shared/sync.sh раскладывает их
 ```
 
 ## Лицензия

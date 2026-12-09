@@ -1,10 +1,10 @@
-/* Софтмонитор: сортировка и вид списка (по группам или «острова» по платформам).
+/* Tagwatch: сортировка и вид списка (по группам или «острова» по платформам).
    Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/view.js, docker/app/public/view.js).
    Настройки вида хранятся в localStorage браузера. */
 (function (root) {
   const SORTS = [['added', 'Дата добавления'], ['updated', 'Дата обновления'], ['name', 'Алфавит']];
   const ISLANDS = ['Android', 'Windows', 'Linux', 'macOS', 'Разное'];
-  const LS = 'softmonitor.view';
+  const LS = 'tagwatch.view';
   function load() { try { return Object.assign({ sort: 'added', dir: 'desc', mode: 'groups' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { sort: 'added', dir: 'desc', mode: 'groups' }; } }
   function save(v) { try { localStorage.setItem(LS, JSON.stringify(v)); } catch (e) {} }
 
@@ -58,5 +58,5 @@
   }
   const CSS = '.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.vbar .vlabel{color:var(--mute);margin-left:4px}.vbar button{min-height:36px;padding:0 12px;font-size:14px;font-weight:600}.vbar button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:transparent}';
   const api = { make, CSS, ISLANDS };
-  if (typeof module === 'object' && module.exports) module.exports = api; else root.SoftmonitorView = api;
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TagwatchView = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

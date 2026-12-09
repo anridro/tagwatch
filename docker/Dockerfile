@@ -1,8 +1,8 @@
-# Софтмонитор для NAS. Без зависимостей: только Node.js из официального образа.
+# Tagwatch для NAS. Без зависимостей: только Node.js из официального образа.
 # Платформы: linux/amd64, linux/arm64, linux/arm/v7 (сборка не требует эмуляции: нет шагов RUN).
 FROM node:22-alpine
 
-LABEL org.opencontainers.image.title="Софтмонитор" \
+LABEL org.opencontainers.image.title="Tagwatch" \
       org.opencontainers.image.description="Следит за релизами GitHub/Gitea по расписанию, веб-интерфейс и уведомления"
 
 ENV NODE_ENV=production \

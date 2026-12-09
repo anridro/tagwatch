@@ -1,20 +1,27 @@
-# Софтмонитор: монитор релизов GitHub для NAS.
+# Tagwatch: монитор релизов GitHub для NAS.
 # Запуск: docker compose up -d   →   http://IP-NAS:8080
 services:
-  softmonitor:
-    image: ghcr.io/anridro/softmonitor:latest   # или softmonitor:latest после импорта tar-файла из релиза
+  tagwatch:
+    image: ghcr.io/anridro/tagwatch:latest   # или tagwatch:latest после импорта tar-файла из релиза
     # build: .                    # раскомментируйте, чтобы собрать образ на месте из этой папки
-    container_name: softmonitor
+    container_name: tagwatch
     restart: unless-stopped
     ports:
       - "8080:8080"               # левое число можно поменять, если 8080 занят
     volumes:
       - ./data:/data              # список, состояние и настройки (state.json)
+      - ./downloads:/downloads    # сюда скачиваются новые версии (если включено автоскачивание)
     environment:
       TZ: Asia/Tashkent
       CHECK_INTERVAL: "360"       # минуты; можно 30m, 6h, 1d; 0 = только вручную
       GITHUB_TOKEN: ""            # github_pat_… (только чтение публичных репозиториев)
       INCLUDE_PRERELEASE: "false"
+      # Автоскачивание новых версий (можно настроить и в веб-интерфейсе):
+      # DOWNLOAD_ENABLED: "true"
+      # DOWNLOAD_PLATFORMS: "Windows,Android"   # Windows, macOS, Linux, Android, iOS, Другое
+      # DOWNLOAD_ARCH: "x64,arm64"              # пусто: любые
+      # DOWNLOAD_MASK: ""                       # регулярное выражение для имени файла
+      # DOWNLOAD_KEEP: "3"                      # сколько версий хранить, 0: все
       PUID: "1000"                # от какого пользователя писать в ./data
       PGID: "1000"
       # Вход по паролю (рекомендуется, если порт виден не только в домашней сети):

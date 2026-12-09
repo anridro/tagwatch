@@ -1,4 +1,4 @@
-/* Софтмонитор: общая логика для фона, попапа и полной страницы. */
+/* Tagwatch: общая логика для фона, попапа и полной страницы. */
 (() => {
 
 /* Набор по умолчанию: его видит каждый, кто впервые ставит расширение. */
@@ -74,7 +74,7 @@ function toText(items) {
 }
 
 /* Хранилище */
-const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:''};
+const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:'',dl:{on:false,plats:['Windows','Android'],arch:'',mask:'',keep:3,folder:'Tagwatch'},dlHist:{}};
 async function get(keys) {
   const ks = keys || Object.keys(DEFAULTS);
   const r = await chrome.storage.local.get(ks);
