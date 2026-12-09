@@ -1,0 +1,18 @@
+/* Табло обновлений: глубокий морской фон, небесный акцент, розовый сигнал «новое». */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0a2540);--card:light-dark(#fff,#0f2f52);--ink:light-dark(#0a2540,#f2f7ff);--mute:light-dark(#5a6b80,#9fb6d1);--line:light-dark(#dbe3ee,#1d4470);--sky:light-dark(#0b6fb8,#8fd3ff);--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+a{color:var(--sky)}
+input,select,button,textarea{font:inherit;font-size:15px;min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+textarea{padding:10px 12px;width:100%;min-height:160px;font-family:ui-monospace,Consolas,monospace;font-size:13px}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.6;cursor:default}
+button.pri{background:var(--sky);color:var(--bg);border-color:transparent}
+button.link{background:none;border:0;color:var(--sky);padding:0 4px;min-height:auto;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.mute{color:var(--mute)}
+.date{color:var(--mute);white-space:nowrap;font-size:14px}
+.badge{background:var(--pink);color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700;border:0;min-height:26px}
+.pre{border:1px solid var(--mute);color:var(--mute);border-radius:99px;padding:1px 8px;font-size:13px}
+.err{color:var(--pink);font-size:14px;margin:8px 0 0}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.vbar .vlabel{color:var(--mute);margin-left:4px}.vbar button{min-height:36px;padding:0 12px;font-size:14px;font-weight:600}.vbar button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:transparent}

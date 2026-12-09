@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Софтмонитор</title>
+<link rel="stylesheet" href="styles.css">
+<style>
+body{width:380px;font-size:14px}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px 6px}
+header img{width:24px;height:24px}
+header b{font-size:17px;font-weight:600;flex:1}
+#status{padding:0 14px 8px;color:var(--mute);font-size:13px}
+#list{max-height:360px;overflow:auto;padding:0 10px}
+.it{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.it.new{border-color:var(--pink)}
+.it div{flex:1}
+.it a{color:var(--ink);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.it a:hover{text-decoration:underline}
+.it .v{color:var(--sky);font-weight:600}
+.it .ok{min-height:30px;padding:0 8px;font-weight:400;font-size:13px}
+.empty{padding:6px 14px 12px;color:var(--mute)}
+h4{margin:8px 4px 6px;font-size:13px;color:var(--mute);font-weight:600}
+footer{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px 14px;border-top:1px solid var(--line);margin-top:6px}
+footer button{flex:1 1 auto;min-height:36px;font-size:14px}
+#addmsg{padding:0 14px 10px;font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header><img src="icons/48.png" alt=""><b>Софтмонитор</b><button class="link" id="ackall" hidden>Всё просмотрено</button></header>
+<div id="status" role="status"></div>
+<div id="list"></div>
+<div id="addmsg" hidden></div>
+<footer>
+  <button type="button" id="check">Проверить</button>
+  <button type="button" id="addtab" hidden>Следить за этой страницей</button>
+  <button type="button" id="open" class="pri">Открыть полностью</button>
+</footer>
+<script src="core.js"></script>
+<script src="popup.js"></script>
+</body>
+</html>

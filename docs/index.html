@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Софтмонитор</title>
+<meta name="claude:search" content="Софтмонитор: локальная страница, которая следит за репозиториями GitHub и показывает последнюю версию релиза, дату выхода и платформы, для которых есть сборки (Windows, macOS, Linux, Android, iOS). Список репозиториев редактируется прямо на странице, новые релизы подсвечиваются. Похоже на трекер обновлений или RSS для релизов.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: рабочий, спокойный, как табло прилёта.
+   IDEA: табло обновлений: каждая строка = репозиторий, справа горят платформы.
+   PICTURE: сам список релизов с плашками платформ.
+   COLOUR and TYPE: глубокий морской фон, белый текст, небесный акцент, розовый сигнал «новое»; Hanken Grotesk.
+   LAYOUT: шапка с полем добавления, ниже карточки репозиториев в одну колонку. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f7fb,#0a2540);--card:light-dark(#fff,#0f2f52);--ink:light-dark(#0a2540,#f2f7ff);--mute:light-dark(#5a6b80,#9fb6d1);--line:light-dark(#dbe3ee,#1d4470);--sky:light-dark(#0b6fb8,#8fd3ff);--pink:#ff5c8a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1100px;margin:auto}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:300;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 22px}
+form,.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px}
+input{flex:1 1 280px}
+button{cursor:pointer;font-weight:600}
+button.pri{background:var(--sky);color:var(--bg);border-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.tools{margin-top:12px;color:var(--mute);font-size:14px}
+.tools label{display:flex;gap:8px;align-items:center}
+#status{margin:18px 0 0;color:var(--mute);font-size:14px;min-height:1.5em}
+#list{display:grid;gap:14px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card.new{border-color:var(--pink);box-shadow:0 0 0 2px color-mix(in srgb,var(--pink) 35%,transparent)}
+.top{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+.repo{font-weight:700;font-size:19px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.repo:hover{text-decoration:underline}
+.ver{font-size:24px;font-weight:600;color:var(--sky);white-space:nowrap}
+.date{color:var(--mute);white-space:nowrap;font-size:14px}
+.badge{background:var(--pink);color:#fff;border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700}
+.pre{border:1px solid var(--mute);color:var(--mute);border-radius:99px;padding:1px 8px;font-size:13px}
+.x{margin-left:auto;min-height:36px;padding:0 10px;font-weight:400;color:var(--mute);background:transparent}
+.plats{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.plat{border-radius:8px;padding:4px 10px;font-size:14px;font-weight:600;background:color-mix(in srgb,var(--sky) 16%,transparent);border:1px solid color-mix(in srgb,var(--sky) 45%,transparent)}
+.plat small{font-weight:400;color:var(--mute);margin-left:6px}
+.plat.off{background:transparent;border-style:dashed;color:var(--mute);font-weight:400;opacity:.7}
+details{margin-top:10px;font-size:14px}
+summary{cursor:pointer;color:var(--mute);min-height:32px;display:flex;align-items:center}
+details ol{margin:6px 0 0;padding-left:20px;max-width:70ch}
+details ul{margin:6px 0 0;padding-left:18px;columns:2 280px}
+details a,.bm a{color:var(--sky);overflow-wrap:anywhere}
+h2{font-size:22px;font-weight:600;margin:30px 0 4px}
+.kind{color:var(--mute);font-size:13px;margin-top:6px}
+.bm{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+.err{color:var(--pink);margin-top:8px;font-size:14px}
+.empty{color:var(--mute);padding:30px 0}
+textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160px;margin-top:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.io{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-top:14px}.io h3{margin:0 0 4px}.io .tools{margin-top:10px}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.vbar .vlabel{color:var(--mute);margin-left:4px}.vbar button{min-height:36px;padding:0 12px;font-size:14px;font-weight:600}.vbar button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:transparent}
+footer{color:var(--mute);font-size:13px;margin-top:28px}
+@media(max-width:600px){.x{margin-left:0}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Софтмонитор</h1>
+  <p class="sub">Следит за обновлениями программ на GitHub. Последняя версия, дата выхода и платформы, для которых в релизе есть сборки.</p>
+  <form id="add">
+    <input id="inp" placeholder="Ссылка GitHub, owner/repo, ссылка Obtainium или на файл в репозитории" aria-label="Репозиторий" autocomplete="off">
+    <button class="pri" type="submit">Добавить</button>
+    <button type="button" id="refresh">Проверить сейчас</button>
+  </form>
+  <div class="tools">
+    <label>Автопроверка
+      <select id="every"><option value="0">выкл</option><option value="1">каждую минуту</option><option value="5">каждые 5 мин</option><option value="15">каждые 15 мин</option><option value="30">каждые 30 мин</option><option value="60">каждый час</option><option value="180">каждые 3 ч</option><option value="360">каждые 6 ч</option><option value="720">каждые 12 ч</option><option value="1440">раз в сутки</option><option value="2880">раз в 2 суток</option><option value="4320">раз в 3 суток</option><option value="10080">раз в 7 суток</option></select>
+    </label>
+    <label><input type="checkbox" id="pre" style="min-height:auto;flex:none"> учитывать pre-release</label>
+    <button type="button" id="notif">Включить уведомления</button>
+    <button type="button" id="tokbtn">Токен GitHub</button>
+    <button type="button" id="iobtn">Импорт и экспорт</button>
+  </div>
+  <section id="io" class="io" hidden>
+    <h3>Импорт и экспорт</h3>
+    <p class="kind">Экспорт: отметьте группы и выберите формат. Текст: по ссылке в строке, строка <code># Название</code> начинает группу. JSON Софтмонитора хранит то же самое для резервной копии. Токен в экспорт не попадает.</p>
+    <div id="iogroups" class="tools"></div>
+    <div class="tools">
+      <button type="button" id="ioshow">Показать текстом</button>
+      <button type="button" id="iocopy">Скопировать</button>
+      <button type="button" id="iotxt">Скачать .txt</button>
+      <button type="button" id="iojson">Скачать .json</button>
+    </div>
+    <p class="kind" style="margin-top:16px">Импорт: вставьте ссылки в поле или откройте файл. Понимает текстовый список, JSON Софтмонитора, резервную копию Obtainium (Настройки → Экспорт) и ссылки <code>obtainium://</code>. Ссылки без группы попадут в группу из поля ниже.</p>
+    <textarea id="iotext" aria-label="Список ссылок" spellcheck="false" placeholder="# Группа&#10;owner/repo&#10;https://github.com/owner/repo&#10;obtainium://app/…"></textarea>
+    <div class="tools">
+      <button type="button" id="iofilebtn">Открыть файл…</button><input type="file" id="iofile" accept=".json,.txt,text/plain,application/json" multiple hidden>
+      <input id="iogroup" value="Мои" placeholder="Группа для ссылок без группы" aria-label="Группа по умолчанию" style="flex:0 1 240px">
+      <button type="button" id="ioadd" class="pri">Добавить без дублей</button>
+      <button type="button" id="ioreplace">Заменить весь список</button>
+      <button type="button" id="iodef">Добавить стартовый набор</button>
+    </div>
+    <p id="iopreview" class="kind"></p>
+  </section>
+  <details id="tokhelp"><summary>Где взять токен GitHub</summary><ol>
+<li>Войдите на github.com (подойдёт бесплатный аккаунт).</li>
+<li>Откройте <a href="https://github.com/settings/personal-access-tokens/new">Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</a>.</li>
+<li>Имя любое, например «Софтмонитор». Срок действия любой, например 1 год.</li>
+<li>В «Repository access» выберите <b>Public repositories (read-only)</b>. Больше никаких прав не нужно.</li>
+<li>Нажмите «Generate token», скопируйте строку <code>github_pat_…</code> (она показывается один раз) и вставьте её сюда через кнопку «Токен GitHub».</li>
+</ol><p>Токен хранится только в этом браузере и даёт лишь чтение публичных репозиториев.</p></details>
+  <p id="limit" class="kind" style="max-width:75ch;font-size:14px"></p>
+  <p id="warn" class="err" hidden></p>
+  <p id="status" role="status"></p>
+  <div id="vbar" class="vbar"></div>
+  <div id="list"></div>
+  <footer>Без токена GitHub даёт 60 запросов в час с одного IP, а полная проверка списка тратит примерно по 1–2 запроса на ссылку. Токен (только чтение публичных репозиториев) поднимает лимит до 5000. Автопроверка работает, пока страница открыта; при открытии страница сама проверит всё, если с прошлой проверки прошло больше 30 минут. Всё хранится только в этом браузере.</footer>
+</main>
+<script>
+/* Софтмонитор: сортировка и вид списка (по группам или «острова» по платформам).
+   Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/view.js, docker/app/public/view.js).
+   Настройки вида хранятся в localStorage браузера. */
+(function (root) {
+  const SORTS = [['added', 'Дата добавления'], ['updated', 'Дата обновления'], ['name', 'Алфавит']];
+  const ISLANDS = ['Android', 'Windows', 'Linux', 'macOS', 'Разное'];
+  const LS = 'softmonitor.view';
+  function load() { try { return Object.assign({ sort: 'added', dir: 'desc', mode: 'groups' }, JSON.parse(localStorage.getItem(LS) || '{}')); } catch (e) { return { sort: 'added', dir: 'desc', mode: 'groups' }; } }
+  function save(v) { try { localStorage.setItem(LS, JSON.stringify(v)); } catch (e) {} }
+
+  /* o: {label(it), updated(it) → мс или 0, platforms(it) → ['Windows', …]} */
+  function make(o) {
+    let v = load();
+    const val = (it, i) => v.sort === 'name' ? String(o.label(it)).toLowerCase() : v.sort === 'updated' ? (o.updated(it) || 0) : (it.added || 0);
+    function sort(items) {
+      const k = items.map((it, i) => ({ it, i, x: val(it, i) })), s = v.dir === 'asc' ? 1 : -1;
+      k.sort((a, b) => {
+        if (v.sort === 'name') { const c = a.x.localeCompare(b.x, 'ru', { numeric: true }); return c ? c * s : a.i - b.i; }
+        if (a.x !== b.x) return (a.x - b.x) * s;
+        return v.sort === 'added' ? (a.i - b.i) * (v.dir === 'asc' ? -1 : 1) : a.i - b.i;   // без даты: порядок списка
+      });
+      return k.map(e => e.it);
+    }
+    /* Секции для показа: [{title, items}] */
+    function sections(items, groupOf) {
+      const sorted = sort(items);
+      if (v.mode !== 'islands') {
+        const gs = [...new Set(items.map(groupOf))];
+        return gs.map(g => ({ title: g, items: sorted.filter(i => groupOf(i) === g) }));
+      }
+      const by = Object.fromEntries(ISLANDS.map(t => [t, []]));
+      for (const it of sorted) {
+        const ps = it.kind === 'link' ? [] : o.platforms(it).filter(p => p !== 'Разное' && by[p]);
+        if (!ps.length) by['Разное'].push(it); else for (const p of ps) by[p].push(it);
+      }
+      return ISLANDS.filter(t => by[t].length).map(t => ({ title: t, items: by[t], island: true }));
+    }
+    /* Панель кнопок: вставьте в элемент el, onChange перерисует список */
+    function bar(el, onChange) {
+      const draw = () => {
+        el.innerHTML = '<span class="vlabel">Сортировка:</span>' + SORTS.map(([id, t]) => {
+          const on = v.sort === id, arr = on ? (v.dir === 'asc' ? ' ↑' : ' ↓') : '';
+          const hint = id === 'name' ? (on && v.dir === 'asc' ? 'Я→А' : 'А→Я') : (on && v.dir === 'desc' ? 'сначала старые' : 'сначала новые');
+          return `<button type="button" data-sort="${id}" aria-pressed="${on}" title="Нажмите ещё раз: ${hint}">${t}${arr}</button>`;
+        }).join('') + '<span class="vlabel">Показ:</span>' +
+          `<button type="button" data-mode="groups" aria-pressed="${v.mode !== 'islands'}">По группам</button>` +
+          `<button type="button" data-mode="islands" aria-pressed="${v.mode === 'islands'}" title="Android, Windows, Linux, macOS, Разное">По платформам</button>`;
+      };
+      el.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.sort) { if (v.sort === b.dataset.sort) v.dir = v.dir === 'asc' ? 'desc' : 'asc'; else { v.sort = b.dataset.sort; v.dir = b.dataset.sort === 'name' ? 'asc' : 'desc'; } }
+        if (b.dataset.mode) v.mode = b.dataset.mode;
+        save(v); draw(); onChange();
+      });
+      draw();
+    }
+    return { sort, sections, bar, get state() { return v; } };
+  }
+  const CSS = '.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:14px}.vbar .vlabel{color:var(--mute);margin-left:4px}.vbar button{min-height:36px;padding:0 12px;font-size:14px;font-weight:600}.vbar button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:transparent}';
+  const api = { make, CSS, ISLANDS };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.SoftmonitorView = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Софтмонитор: единый формат импорта и экспорта списка ссылок.
+   Один и тот же код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/io.js, docker/app/io.js).
+
+   Форматы, которые понимает импорт:
+   1. Текст: по ссылке в строке (можно несколько через пробел), строка «# Название» начинает группу.
+      Подходят owner/repo, ссылки GitHub (репозиторий, релизы, файл или папка), Gitea/Codeberg, obtainium://, любые сайты.
+   2. JSON Софтмонитора: {"app":"softmonitor","version":1,"groups":{"Группа":["ссылка",…]}}
+      (старый вид {"items":[{"src","group"}]} тоже читается).
+   3. Резервная копия Obtainium (Настройки → Экспорт): {"apps":[{id,url,name,additionalSettings,categories}]}.
+   4. Просто JSON-массив ссылок или объектов {src|url, group}. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory;
+  else root.SoftmonitorIO = factory;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function makeIO(parse, key, defaultGroup) {
+  const DG = defaultGroup || 'Мои';
+  const group = it => it.group || DG;
+
+  /* Исходная ссылка записи: из неё запись восстанавливается без потерь. */
+  function source(it) {
+    if (it.src && !/^[\w.-]+\/[\w.-]+$/.test(it.src)) return it.src;   // owner/repo пишем полной ссылкой
+    if (it.via === 'Obtainium') return obtainiumLink({ id: it.title || it.repo, url: repoUrl(it), name: it.title || it.repo,
+      additionalSettings: { includePrereleases: !!it.pre, apkFilterRegEx: it.filter || '' } });
+    return repoUrl(it);
+  }
+  function repoUrl(it) {
+    return it.kind === 'ghpath' ? it.url : it.kind === 'gh' ? 'https://github.com/' + it.repo
+      : it.kind === 'gitea' ? 'https://' + it.host + '/' + it.repo + '/releases' : it.url;
+  }
+  function obtainiumLink(app) {
+    const st = typeof app.additionalSettings === 'string' ? app.additionalSettings : JSON.stringify(app.additionalSettings || {});
+    return 'obtainium://app/' + encodeURIComponent(JSON.stringify({ id: app.id || app.url, url: app.url, author: app.author, name: app.name, additionalSettings: st }));
+  }
+  function add(out, s, g) { const it = parse(String(s || ''), g || DG); if (it && !out.some(o => key(o) === key(it))) out.push(it); }
+
+  function fromText(text, fallbackGroup) {
+    let g = fallbackGroup || DG; const out = [];
+    for (const line of String(text).split(/\r?\n/)) {
+      const l = line.trim(); if (!l) continue;
+      if (l.startsWith('#')) { g = l.replace(/^#+/, '').trim() || g; continue; }
+      for (const part of l.split(/\s+/)) add(out, part, g);
+    }
+    return out;
+  }
+  function fromJSON(j, fallbackGroup) {
+    const fg = fallbackGroup || DG, out = [];
+    const one = (x, g) => {
+      if (typeof x === 'string') return add(out, x, g);
+      if (!x || typeof x !== 'object') return;
+      if (x.additionalSettings !== undefined && x.url) {              // приложение из Obtainium
+        const cat = Array.isArray(x.categories) && x.categories[0];
+        return add(out, obtainiumLink(x), cat || g);
+      }
+      add(out, x.src || x.url || x.link || (x.repo && x.kind === 'gh' ? x.repo : ''), x.group || g);
+    };
+    if (Array.isArray(j)) j.forEach(x => one(x, fg));
+    else if (j && typeof j === 'object') {
+      if (j.groups && typeof j.groups === 'object') for (const g in j.groups) (j.groups[g] || []).forEach(x => one(x, g));
+      if (Array.isArray(j.items)) j.items.forEach(x => one(x, fg));
+      if (Array.isArray(j.apps)) j.apps.forEach(x => one(x, 'Obtainium'));
+    }
+    return out;
+  }
+  /* Любой из форматов выше. */
+  function fromAny(text, fallbackGroup) {
+    const t = String(text || '').replace(/^﻿/, '').trim(); if (!t) return [];
+    if (t[0] === '{' || t[0] === '[') { try { return fromJSON(JSON.parse(t), fallbackGroup); } catch (e) { /* не JSON: читаем как текст */ } }
+    return fromText(t, fallbackGroup);
+  }
+
+  const pick = (items, groups) => groups && groups.length ? items.filter(i => groups.includes(group(i))) : items;
+  const groupsOf = items => [...new Set(items.map(group))];
+  function toText(items, groups) {
+    const its = pick(items, groups);
+    return groupsOf(its).map(g => '# ' + g + '\n' + its.filter(i => group(i) === g).map(source).join('\n')).join('\n\n') + '\n';
+  }
+  function toJSON(items, groups) {
+    const its = pick(items, groups), out = {};
+    for (const g of groupsOf(its)) out[g] = its.filter(i => group(i) === g).map(source);
+    return JSON.stringify({ app: 'softmonitor', version: 1, exported: new Date().toISOString(), groups: out }, null, 2) + '\n';
+  }
+  /* Объединение без дублей (mode 'merge') или замена (mode 'replace'). Возвращает новый список и число добавленных. */
+  function merge(current, incoming, mode) {
+    const now = Date.now(), stamp = (it, n) => (it.added ? it : Object.assign({}, it, { added: now + n }));   // время добавления для сортировки
+    if (mode === 'replace') return { items: incoming.map(stamp), added: incoming.length, skipped: 0 };
+    const items = current.slice(); let added = 0;
+    for (const it of incoming) if (!items.some(o => key(o) === key(it))) { items.push(stamp(it, added)); added++; }
+    return { items, added, skipped: incoming.length - added };
+  }
+  const fileName = ext => 'softmonitor-' + new Date().toISOString().slice(0, 10) + '.' + ext;
+  return { source, fromText, fromJSON, fromAny, toText, toJSON, merge, groupsOf, fileName };
+});
+</script>
+<script>
+{
+const DEF = {
+  'Программы':['ImranR98/Obtainium','JunkFood02/Seal','yt-dlp/yt-dlp','localsend/localsend','obsproject/obs-studio','AdguardTeam/AdGuardHome'],
+  'Примеры других источников':['https://codeberg.org/forgejo/forgejo/releases','https://github.com/github/gitignore/blob/main/Node.gitignore']
+};
+const PLAT=[
+  ['Windows',n=>/\.(exe|msi|msix|msixbundle|appx|appxbundle)$/.test(n)||/(^|[-_. ])(win|windows|win32|win64|winx64)([-_. 0-9]|$)/.test(n)],
+  ['macOS',n=>/\.(dmg|pkg)$/.test(n)||/(mac|macos|osx|darwin|apple)/.test(n)],
+  ['Linux',n=>/\.(deb|rpm|appimage|flatpak|snap|pkg\.tar\.zst)$/.test(n)||/linux/.test(n)],
+  ['Android',n=>/\.(apk|aab)$/.test(n)||/android/.test(n)],
+  ['iOS',n=>/\.ipa$/.test(n)||/(^|[-_. ])ios([-_. ]|$)/.test(n)],
+];
+const ARCH=[['x64',/(x86[-_]?64|amd64|x64|win64)/],['arm64',/(arm[-_]?64|aarch64|arm64v8)/],['arm32',/(armv7|arm32|armeabi|armhf)/],['x86',/(i[3-6]86|x86(?![-_]?64)|win32)/],['universal',/universal/]];
+const SKIP=/\.(sha256|sha512|sha1|md5|sig|asc|blockmap|txt|json|yml|yaml|sum)$|checksums?|sha256sums/;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const load=(k,d)=>{try{const v=localStorage.getItem('grm.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem('grm.'+k,JSON.stringify(v))}catch(e){}};
+
+/* Любую ссылку превращаем в запись: gh (релизы, или коммиты, если релизов нет), ghpath (последнее изменение файла/папки), gitea, link (просто закладка) */
+function parse(raw,group){
+  let s=raw.trim();if(!s)return null;
+  const ob=s.match(/obtainium:\/\/app\/(.+)$/);
+  if(ob){try{let j=decodeURIComponent(ob[1]);j=JSON.parse(j);const st=typeof j.additionalSettings==='string'?JSON.parse(j.additionalSettings):(j.additionalSettings||{});
+    const it=parse(j.url,group);if(it){it.pre=!!st.includePrereleases;if(st.apkFilterRegEx)it.filter=st.apkFilterRegEx;if(j.name)it.title=j.name;it.via='Obtainium';it.src=s}return it}catch(e){return null}}
+  let m=s.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/);
+  if(m)return {kind:'ghpath',repo:m[1]+'/'+m[2],path:m[4],url:'https://github.com/'+m[1]+'/'+m[2]+'/blob/'+m[3]+'/'+m[4],group};
+  m=s.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)\/(?:blob|tree)\/[^\/]+\/([^#?]+)/);
+  if(m)return {kind:'ghpath',repo:m[1]+'/'+m[2],path:m[3].replace(/\/$/,''),url:s,group};
+  m=s.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/)||s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  if(m)return {kind:'gh',repo:m[1]+'/'+m[2].replace(/\.git$/,''),group};
+  m=s.match(/^https?:\/\/(git\.[^\/]+|gitea\.[^\/]+|codeberg\.org)\/([^\/\s]+)\/([^\/\s#?]+)/);
+  if(m)return {kind:'gitea',host:m[1],repo:m[2]+'/'+m[3],group};
+  if(/^https?:\/\//.test(s))return {kind:'link',url:s,group};
+  return null;
+}
+const key=it=>it.kind+':'+(it.host||'')+(it.repo||it.url)+(it.path?'/'+it.path:'');
+function defaults(){const out=[];for(const g in DEF)for(const s of DEF[g]){const it=parse(s,g);if(it&&!out.some(o=>key(o)===key(it)))out.push(it)}return out}
+let items=load('items',null)||defaults(),seen=load('seen2',{}),data=load('data2',{}),token=load('token',''),timer=null;
+$('every').value=String(load('every',360));$('pre').checked=load('pre',false);
+
+function classify(assets){
+  const out={};
+  for(const a0 of assets){const a={...a0};
+    const n=a.name.toLowerCase();
+    if(SKIP.test(n))continue;
+    for(const [p,t] of PLAT){
+      if(p==='Windows'&&/darwin/.test(n)&&!/\.(exe|msi)$/.test(n))continue;
+      if(t(n)){(out[p]??={files:[],arch:new Set()}).files.push(a);for(const [ar,r] of ARCH)if(r.test(n))out[p].arch.add(ar);a.p=p;break}
+    }
+    if(!a.p)(out['Другое']??={files:[],arch:new Set()}).files.push(a);
+  }
+  return out;
+}
+async function api(url,gh){
+  const h={};if(gh){h.Accept='application/vnd.github+json';if(token)h.Authorization='Bearer '+token}
+  let r;try{r=await fetch(url,{headers:h})}catch(e){throw new Error('сайт не отдаёт данные этой странице (сеть или CORS), проверяйте по ссылке')}
+  if(gh){const left=r.headers.get('x-ratelimit-remaining');if(left!=null)save('left',left)}
+  if(r.status===404){const e=new Error('не найдено');e.nf=1;throw e}
+  if(!r.ok)throw new Error(r.status===403||r.status===429?'превышен лимит запросов GitHub, добавьте токен или подождите':'ошибка '+r.status);
+  return r.json();
+}
+const commitInfo=c=>({tag:c.sha.slice(0,7),name:(c.commit.message||'').split('\n')[0],date:c.commit.committer.date,url:c.html_url,commit:true});
+const relInfo=rel=>({tag:rel.tag_name,name:rel.name,date:rel.published_at||rel.created_at,url:rel.html_url,pre:rel.prerelease,assets:(rel.assets||[]).map(a=>({name:a.name,url:a.browser_download_url,size:a.size}))});
+async function fetchItem(it){
+  const G='https://api.github.com/repos/'+it.repo;
+  if(it.kind==='ghpath'){const c=await api(G+'/commits?per_page=1&path='+encodeURIComponent(it.path),1);if(!c.length)throw new Error('файл не найден');return {...commitInfo(c[0]),note:'последнее изменение '+it.path}}
+  if(it.kind==='gitea'){const r=await api('https://'+it.host+'/api/v1/repos/'+it.repo+'/releases?limit=1');if(!r.length)throw new Error('релизов нет');return relInfo({...r[0],html_url:r[0].html_url||'https://'+it.host+'/'+it.repo+'/releases'})}
+  const pre=it.pre||$('pre').checked;
+  try{
+    let rel;
+    if(pre||it.filter){const list=await api(G+'/releases?per_page='+(it.filter?10:1),1);rel=list.filter(r=>pre||!r.prerelease).find(r=>!it.filter||r.assets.some(a=>new RegExp(it.filter,'i').test(a.name)))}
+    else rel=await api(G+'/releases/latest',1);
+    if(rel){const d=relInfo(rel);if(it.filter)d.assets=d.assets.filter(a=>new RegExp(it.filter,'i').test(a.name));return d}
+  }catch(e){if(!e.nf)throw e}
+  const c=await api(G+'/commits?per_page=1',1);
+  return {...commitInfo(c[0]),note:'релизов нет, показан последний коммит'};
+}
+async function checkAll(){
+  const list=items.filter(i=>i.kind!=='link');
+  $('status').textContent='Проверяю '+list.length+' источников…';
+  const fresh=[];
+  for(let i=0;i<list.length;i+=6)await Promise.all(list.slice(i,i+6).map(async it=>{
+    const k=key(it);
+    try{const d=await fetchItem(it);const old=data[k];d.checked=Date.now();
+      if(seen[k]&&seen[k]!==d.tag){d.isNew=true;if(!old||old.tag!==d.tag)fresh.push(label(it)+' → '+d.tag)}else d.isNew=!!(old&&old.isNew&&old.tag===d.tag);
+      if(!seen[k])seen[k]=d.tag;data[k]=d;
+    }catch(e){data[k]={...(data[k]||{}),error:e.message}}
+    render();
+  }));
+  save('data2',data);save('seen2',seen);save('last',Date.now());
+  const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+  $('status').textContent='Проверено в '+t+(fresh.length?'. Новое: '+fresh.join(', '):'. Нового нет')+'.'+(load('left',null)!=null?' Осталось запросов GitHub: '+load('left')+'.':'');
+  if(fresh.length)notify(fresh);
+}
+function notify(list){
+  document.title='('+list.length+') Софтмонитор';
+  try{if('Notification' in window&&Notification.permission==='granted')new Notification('Новые версии',{body:list.join('\n')})}catch(e){}
+}
+const label=it=>it.title||(it.kind==='ghpath'?it.repo+' / '+it.path.split('/').pop():it.repo||it.url);
+const home=it=>it.kind==='ghpath'?it.url:it.kind==='gitea'?'https://'+it.host+'/'+it.repo+'/releases':it.kind==='gh'?'https://github.com/'+it.repo+'/releases':it.url;
+function fmtDate(s){return s?new Date(s).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):''}
+function ago(s){const d=Math.floor((Date.now()-new Date(s))/864e5);return d<1?'сегодня':d===1?'вчера':d+' дн. назад'}
+function size(b){return b>1e6?(b/1e6).toFixed(1)+' МБ':Math.round(b/1e3)+' КБ'}
+function card(it){
+  const i=items.indexOf(it),k=key(it),d=data[k]||{};const pl=d.assets?classify(d.assets):{};
+  const chips=d.commit?'':PLAT.map(([p])=>pl[p]?`<span class="plat">${p}<small>${esc([...pl[p].arch].join(', '))}</small></span>`:`<span class="plat off">${p}</span>`).join('')+(pl['Другое']?`<span class="plat off" title="${esc(pl['Другое'].files.map(f=>f.name).join(', '))}">без явной платформы: ${pl['Другое'].files.length}</span>`:'');
+  const files=d.assets&&d.assets.length?`<details><summary>Файлы релиза (${d.assets.length})</summary><ul>${d.assets.map(a=>`<li><a href="${esc(a.url)}">${esc(a.name)}</a> <span class="date">${size(a.size)}</span></li>`).join('')}</ul></details>`:(d.tag&&!d.commit?'<p class="date">В релизе нет прикреплённых сборок, только исходный код.</p>':'');
+  const kind=[it.kind==='gitea'?'не GitHub: '+it.host:'',it.via?'из ссылки '+it.via+(it.pre?', с pre-release':'')+(it.filter?', файлы: '+it.filter:''):'',d.note||'',d.commit&&d.name?'«'+d.name+'»':''].filter(Boolean).join(' · ');
+  return `<article class="card${d.isNew?' new':''}">
+    <div class="top"><a class="repo" href="${esc(home(it))}">${esc(label(it))}</a>
+    ${d.tag?`<a class="ver" href="${esc(d.url)}" style="text-decoration:none">${esc(d.commit?'коммит '+d.tag:d.tag)}</a><span class="date">${fmtDate(d.date)}, ${ago(d.date)}</span>`:'<span class="date">ещё не проверялся</span>'}
+    ${d.pre?'<span class="pre">pre-release</span>':''}${d.isNew?`<button class="badge" data-ack="${i}" title="Отметить как просмотренное" style="min-height:28px;border:0">новое</button>`:''}
+    <button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}">Удалить</button></div>
+    ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
+}
+function render(){
+  if(!items.length){$('list').innerHTML='<p class="empty">Список пуст. Добавьте ссылку выше.</p>';return}
+  const secs=V.sections(items,i=>i.group||'Мои');
+  $('list').innerHTML=secs.map(({title:g,items:its,island})=>{
+    const mon=its.filter(i=>i.kind!=='link'),bm=its.filter(i=>i.kind==='link');
+    return `<h2>${esc(g)}</h2>${mon.map(card).join('')}${bm.length?`<div class="card"><b>Закладки</b> <span class="date">(сайты, версии не отслеживаются)</span><ul class="bm">${bm.map(b=>`<li><a href="${esc(b.url)}">${esc(b.url.replace(/^https?:\/\//,''))}</a> <button class="x" data-del="${items.indexOf(b)}" style="min-height:28px">Удалить</button></li>`).join('')}</ul></div>`:''}`}).join('');
+}
+$('list').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
+  if(del){const it=items[+del.dataset.del];items.splice(+del.dataset.del,1);delete data[key(it)];delete seen[key(it)];save('items',items);save('data2',data);save('seen2',seen);render();warn()}
+  if(ack){const k=key(items[+ack.dataset.ack]);data[k].isNew=false;seen[k]=data[k].tag;save('data2',data);save('seen2',seen);document.title='Софтмонитор';render()}
+});
+$('add').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const lines=$('inp').value.split(/\s+/).filter(Boolean);let added=[];
+  for(const l of lines){const it=parse(l,'Мои');if(!it||items.some(o=>key(o)===key(it)))continue;it.added=Date.now()+added.length;items.unshift(it);added.push(it)}
+  if(!added.length){$('status').textContent='Ничего нового: ссылка не распознана или уже в списке.';return}
+  save('items',items);$('inp').value='';render();warn();
+  for(const it of added)if(it.kind!=='link'){try{const d=await fetchItem(it);d.checked=Date.now();data[key(it)]=d;seen[key(it)]=d.tag}catch(err){data[key(it)]={error:err.message}}}
+  $('status').textContent='Добавлено: '+added.length+'.';save('data2',data);save('seen2',seen);render();
+});
+$('refresh').addEventListener('click',checkAll);
+$('pre').addEventListener('change',()=>{save('pre',$('pre').checked);checkAll()});
+function warn(){const m=+$('every').value,n=items.filter(i=>i.kind!=='link').length,per=Math.round(n*1.3*60/m),lim=token?5000:60,one=Math.round(n*1.3);
+  const safe=[1,5,15,30,60,180,360,720,1440].find(v=>one*60/v<=60);
+  $('limit').textContent='Про лимит GitHub. Каждая проверка — это запросы к GitHub: на ваш список ('+n+' источников) уходит около '+one+' запросов. Без токена GitHub разрешает 60 запросов в час, поэтому без токена безопасен интервал '+(safe>=60?'от '+(safe/60)+' ч':'от '+safe+' мин')+' и реже; если проверять чаще, часть карточек покажет ошибку лимита до конца часа. С токеном лимит 5000 в час, и подходит любой интервал, даже каждая минута. '+(token?'Токен добавлен.':'Токен сейчас не добавлен.');
+  $('warn').hidden=!(m&&per>lim);
+  if(m&&per>lim)$('warn').textContent='Слишком часто: при таком интервале нужно около '+per+' запросов в час, а GitHub '+(token?'даёт с токеном':'без токена даёт')+' '+lim+'. Часть проверок будет падать с ошибкой лимита. '+(token?'Выберите интервал побольше.':'Добавьте токен (см. подсказку ниже) или выберите интервал побольше.')}
+function schedule(){clearInterval(timer);const m=+$('every').value;save('every',m);warn();if(m)timer=setInterval(checkAll,m*6e4)}
+$('every').addEventListener('change',schedule);
+$('notif').addEventListener('click',async()=>{try{const p=await Notification.requestPermission();$('status').textContent=p==='granted'?'Уведомления включены: придут, пока страница открыта.':'Браузер не разрешил уведомления.'}catch(e){$('status').textContent='Уведомления в этом браузере недоступны.'}});
+$('tokbtn').addEventListener('click',()=>{
+  const f=document.createElement('form');f.className='tools';f.innerHTML='<input id="tok" type="password" placeholder="github_pat_… (пусто, чтобы удалить)" style="flex:1 1 260px"><button class="pri">Сохранить</button>';
+  $('tokbtn').after(f);$('tokbtn').hidden=true;$('tokhelp').open=true;f.querySelector('input').value=token;
+  f.addEventListener('submit',e=>{e.preventDefault();token=f.querySelector('input').value.trim();save('token',token);f.remove();$('tokbtn').hidden=false;$('status').textContent=token?'Токен сохранён в этом браузере.':'Токен удалён.';warn()});
+});
+
+/* Импорт и экспорт (общий формат, см. SoftmonitorIO выше) */
+const IO=SoftmonitorIO(parse,key);
+const grp=i=>i.group||'Мои';
+function ioGroups(){const box=$('iogroups'),off=new Set([...box.querySelectorAll('input:not(:checked)')].map(c=>c.value));
+  box.innerHTML=IO.groupsOf(items).map(g=>`<label><input type="checkbox" value="${esc(g)}" ${off.has(g)?'':'checked'} style="min-height:auto;flex:none"> ${esc(g)} (${items.filter(i=>grp(i)===g).length})</label>`).join('')||'Список пуст.'}
+const ioSel=()=>[...$('iogroups').querySelectorAll('input:checked')].map(c=>c.value);
+function ioExport(fmt){const g=ioSel();if(!g.length){$('status').textContent='Отметьте хотя бы одну группу.';return null}return fmt==='json'?IO.toJSON(items,g):IO.toText(items,g)}
+function ioSave(fmt){const b=ioExport(fmt);if(b==null)return;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:fmt==='json'?'application/json':'text/plain;charset=utf-8'}));a.download=IO.fileName(fmt);document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+const ioParse=()=>IO.fromAny($('iotext').value,$('iogroup').value.trim()||'Мои');
+function ioPreview(){if(!$('iotext').value.trim()){$('iopreview').textContent='';return}const its=ioParse(),fresh=its.filter(i=>!items.some(o=>key(o)===key(i))).length;
+  $('iopreview').textContent=its.length?'Распознано ссылок: '+its.length+', из них новых: '+fresh+' (групп: '+IO.groupsOf(its).length+').':'Ссылок не распознано.'}
+async function ioApply(its,mode){
+  const r=IO.merge(items,its,mode);
+  if(mode==='replace'){const keep=new Set(r.items.map(key));for(const k in data)if(!keep.has(k))delete data[k];for(const k in seen)if(!keep.has(k))delete seen[k]}
+  const fresh=r.items.filter(i=>!data[key(i)]&&i.kind!=='link');
+  items=r.items;save('items',items);save('data2',data);save('seen2',seen);render();warn();ioGroups();ioPreview();
+  $('status').textContent=(mode==='replace'?'Список заменён: '+items.length+' ссылок.':'Импорт: добавлено '+r.added+' из '+its.length+(r.skipped?', остальные уже были в списке.':'.'))+(fresh.length?' Проверяю новые…':'');
+  if(!fresh.length)return;const msg=$('status').textContent.replace(' Проверяю новые…','');
+  for(let i=0;i<fresh.length;i+=6)await Promise.all(fresh.slice(i,i+6).map(async it=>{const k=key(it);try{const d=await fetchItem(it);d.checked=Date.now();data[k]=d;seen[k]=d.tag}catch(err){data[k]={error:err.message}}}));
+  save('data2',data);save('seen2',seen);render();$('status').textContent=msg+' Новые проверены.';
+}
+$('iobtn').addEventListener('click',()=>{$('io').hidden=!$('io').hidden;if(!$('io').hidden)ioGroups()});
+$('ioshow').addEventListener('click',()=>{const t=ioExport('txt');if(t!=null)$('iotext').value=t});
+$('iocopy').addEventListener('click',async()=>{const t=ioExport('txt');if(t==null)return;$('iotext').value=t;try{await navigator.clipboard.writeText(t);$('status').textContent='Скопировано: '+IO.fromText(t).length+' ссылок.'}catch(e){$('status').textContent='Список в поле, скопируйте его вручную.'}});
+$('iotxt').addEventListener('click',()=>ioSave('txt'));
+$('iojson').addEventListener('click',()=>ioSave('json'));
+$('iotext').addEventListener('input',ioPreview);$('iogroup').addEventListener('input',ioPreview);
+$('ioadd').addEventListener('click',()=>{const its=ioParse();if(!its.length){$('status').textContent='В тексте не нашлось ссылок.';return}ioApply(its,'merge')});
+$('ioreplace').addEventListener('click',()=>{const its=ioParse();if(!its.length){$('status').textContent='В тексте не нашлось ссылок.';return}if(confirm('Заменить весь список ('+items.length+') на '+its.length+' ссылок из поля?'))ioApply(its,'replace')});
+$('iodef').addEventListener('click',()=>ioApply(defaults(),'merge'));
+$('iofilebtn').addEventListener('click',()=>$('iofile').click());
+$('iofile').addEventListener('change',async()=>{const fs=[...$('iofile').files];if(!fs.length)return;const parts=await Promise.all(fs.map(f=>f.text()));$('iofile').value='';
+  $('iotext').value=parts.length===1?parts[0]:parts.map(p=>IO.toText(IO.fromAny(p,$('iogroup').value.trim()||'Мои'))).join('\n');ioPreview();$('status').textContent='Файл загружен в поле. Нажмите «Добавить без дублей» или «Заменить весь список».'});
+const V=SoftmonitorView.make({label,updated:it=>{const d=data[key(it)];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=data[key(it)];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
+V.bar($('vbar'),render);
+render();schedule();
+if(Date.now()-load('last',0)>Math.min(+$('every').value||30,30)*6e4)checkAll();else $('status').textContent='Последняя проверка: '+new Date(load('last',0)).toLocaleString('ru-RU')+'. Нажмите «Проверить сейчас», чтобы обновить.';
+}
+</script>
+</body>
+</html>
