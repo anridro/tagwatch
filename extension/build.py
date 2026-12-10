@@ -2,7 +2,7 @@
 import json, shutil, zipfile, pathlib, sys
 ROOT = pathlib.Path(__file__).parent
 SRC, OUT = ROOT / 'src', ROOT / 'build'
-VERSION = '1.2.0'
+VERSION = '1.3.0'
 base = {
   "manifest_version": 3,
   "name": "Tagwatch",
@@ -19,7 +19,7 @@ base = {
 }
 targets = {
   'chrome': {**base, "background": {"service_worker": "background.js"}, "minimum_chrome_version": "123"},
-  'firefox': {**base, "background": {"scripts": ["stars.js", "fourpda.js", "core.js", "dl.js", "background.js"]},
+  'firefox': {**base, "background": {"scripts": ["stars.js", "fourpda.js", "desc.js", "core.js", "dl.js", "background.js"]},
               "browser_specific_settings": {"gecko": {"id": "tagwatch@extension", "strict_min_version": "140.0",
                                                       "data_collection_permissions": {"required": ["none"]}},
                                                       "gecko_android": {"strict_min_version": "142.0"}}},

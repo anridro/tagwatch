@@ -76,7 +76,7 @@ function toText(items) {
 }
 
 /* Хранилище */
-const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:'',dl:{on:false,plats:['Windows','Android'],arch:'',mask:'',keep:3,folder:'Tagwatch'},dlHist:{},stars:{on:false,user:'',group:'★ Избранное GitHub',remove:false,last:0,count:0,error:''}};
+const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:'',dl:{on:false,plats:['Windows','Android'],arch:'',mask:'',keep:3,folder:'Tagwatch'},dlHist:{},desc:{},stars:{on:false,user:'',group:'★ Избранное GitHub',remove:false,last:0,count:0,error:''}};
 async function get(keys) {
   const ks = keys || Object.keys(DEFAULTS);
   const r = await chrome.storage.local.get(ks);
@@ -160,12 +160,30 @@ async function syncStars(ctx, force) {
     const cur = await get(['items','data','seen']);
     const r = TagwatchStars.merge(cur.items, repos, o, parse, key);
     for (const it of r.removed) { delete cur.data[key(it)]; delete cur.seen[key(it)]; }
+    /* описания избранных репозиториев приходят вместе со списком звёзд */
+    const {desc} = await get(['desc']), now = Date.now();
+    if (repos.desc) for (const it of r.items) if (it.kind === 'gh' && repos.desc[it.repo.toLowerCase()] != null) desc[key(it)] = {t: TagwatchDesc.clip(repos.desc[it.repo.toLowerCase()]), at: now};
+    await set({desc});
     await set({items: r.items, data: cur.data, seen: cur.seen, stars: {...o, last: Date.now(), count: repos.length, error: ''}});
     return {added: r.added.map(key), removed: r.removed.length, count: repos.length};
   } catch (e) {
     await set({stars: {...o, last: Date.now(), error: e.message}});
     return {error: e.message};
   }
+}
+
+/* Краткие описания: догружаем те, которых нет или они старше 30 дней. */
+async function syncDesc(list, ctx) {
+  const {desc} = await get(['desc']);
+  const n = await TagwatchDesc.fill(list, desc, key, (u, gh) => api(u, gh ? 1 : 0, ctx), {left: () => ctx.left, max: 30});
+  if (n) await set({desc});
+}
+async function setDesc(k, text) {
+  const {items} = await get(['items']);
+  const it = items.find(i => key(i) === k); if (!it) return;
+  const t = TagwatchDesc.clip(text);
+  if (t) it.desc = t; else delete it.desc;
+  await set({items});
 }
 
 /* Проверка. only: ключи, которые проверить (для только что добавленных), без пометки «новое». */
@@ -204,6 +222,7 @@ async function doCheck({only} = {}) {
     }
     await set(titled ? {data:cur.data, seen:cur.seen, items:cur.items} : {data:cur.data, seen:cur.seen});
   }
+  try { await syncDesc(list, ctx); } catch (e) { console.warn('Tagwatch: описания', e); }
   const errors = list.filter(it => results[key(it)].err).length;
   const out = {left:ctx.left};
   if (!only) Object.assign(out, {checking:0, last:Date.now(), lastResult: fresh.length ? 'Новое: '+fresh.slice(0,5).map(f=>f.label+' → '+f.tag).join(', ')+(fresh.length>5?' и ещё '+(fresh.length-5):'') : 'Нового нет'+(errors?', ошибок: '+errors:'')});
@@ -226,5 +245,5 @@ const fmtDate = s => s ? new Date(s).toLocaleDateString('ru-RU',{day:'numeric',m
 function ago(s) { const d = Math.floor((Date.now() - new Date(s)) / 864e5); return d < 1 ? 'сегодня' : d === 1 ? 'вчера' : d + ' дн. назад'; }
 const size = b => b > 1e6 ? (b/1e6).toFixed(1)+' МБ' : Math.round(b/1e3)+' КБ';
 
-globalThis.SM = {pdaText,DEF,PLAT,INTERVALS,parse,key,label,home,source,originOf,group,defaults,fromText,toText,get,set,classify,fetchItem,checkAll,syncStars,countNew,limitInfo,esc,fmtDate,ago,size};
+globalThis.SM = {pdaText,setDesc,syncDesc,DEF,PLAT,INTERVALS,parse,key,label,home,source,originOf,group,defaults,fromText,toText,get,set,classify,fetchItem,checkAll,syncStars,countNew,limitInfo,esc,fmtDate,ago,size};
 })();

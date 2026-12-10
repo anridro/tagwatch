@@ -15,6 +15,7 @@ const DL_DIR = env.DOWNLOAD_DIR || '/downloads';
 const DL = require('./public/dl.js');
 const STARS = require('./public/stars.js');
 const PDA = require('./public/fourpda.js');
+const DESC = require('./public/desc.js');
 const GH_API = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
 const PUBLIC = path.join(__dirname, 'public');
 const INTERVALS = [0, 1, 5, 15, 30, 60, 180, 360, 720, 1440, 2880, 4320, 10080];
@@ -88,7 +89,7 @@ function envInterval() {
   return Math.max(0, Math.round(n));
 }
 let S = {
-  items: null, seen: {}, data: {}, last: 0, left: null, lastResult: '',
+  items: null, seen: {}, data: {}, desc: {}, last: 0, left: null, lastResult: '',
   settings: { every: envInterval(), pre: envBool(env.INCLUDE_PRERELEASE), token: '', notify: {},
     stars: STARS.norm({ on: !!env.GITHUB_STARS_USER, user: env.GITHUB_STARS_USER || '', remove: envBool(env.GITHUB_STARS_REMOVE) }),
     dl: DL.norm({ on: envBool(env.DOWNLOAD_ENABLED), plats: env.DOWNLOAD_PLATFORMS || DL.DEFAULTS.plats, arch: env.DOWNLOAD_ARCH || '', mask: env.DOWNLOAD_MASK || '', keep: env.DOWNLOAD_KEEP != null && env.DOWNLOAD_KEEP !== '' ? +env.DOWNLOAD_KEEP : 3 }) },
@@ -191,8 +192,9 @@ async function syncStars(force) {
   try {
     const repos = await STARS.fetchStarred(o, tokenNow(), u => api(u, 1), GH_API);
     const r = STARS.merge(S.items, repos, o, parse, key);
-    for (const it of r.removed) { delete S.data[key(it)]; delete S.seen[key(it)]; }
+    for (const it of r.removed) { delete S.data[key(it)]; delete S.seen[key(it)]; delete S.desc[key(it)]; }
     S.items = r.items;
+    if (repos.desc) for (const it of S.items) if (it.kind === 'gh' && repos.desc[it.repo.toLowerCase()] != null) S.desc[key(it)] = { t: DESC.clip(repos.desc[it.repo.toLowerCase()]), at: Date.now() };
     S.settings.stars = { ...o, last: Date.now(), count: repos.length, error: '' };
     if (r.added.length || r.removed.length) log(`избранное GitHub: добавлено ${r.added.length}, убрано ${r.removed.length}`);
     persist();
@@ -226,6 +228,8 @@ function checkAll(reason) {
       } catch (e) { S.data[k] = { ...(S.data[k] || {}), error: e.message, checked: Date.now() }; }
       progress.done++;
     }));
+    try { const n = await DESC.fill(list, S.desc, key, (u, gh) => api(u, gh ? 1 : 0), { left: () => S.left, ghApi: GH_API, max: 30 }); if (n) log(`описания: загружено ${n}`); }
+    catch (e) { log('описания: ошибка', e.message); }
     const errs = list.filter(it => S.data[key(it)]?.error).length;
     S.last = Date.now();
     const names = fresh.map(f => label(f.it) + ' → ' + f.d.tag);
@@ -327,7 +331,7 @@ function publicState() {
     n[k] = SECRET.has(k) ? { set: own || envv, env: !own && envv } : { value: own ? S.settings.notify[k] : '', env: envv ? env[NOTIFY_FIELDS[k]] : '' };
   }
   return {
-    items: S.items.map((it, i) => ({ ...it, i, k: key(it), label: label(it), home: home(it) })),
+    items: S.items.map((it, i) => ({ ...it, i, k: key(it), label: label(it), home: home(it), descText: DESC.text(it, S.data[key(it)], S.desc, key) })),
     data: S.data, last: S.last, left: S.left, lastResult: S.lastResult, nextAt, running: progress,
     downloading: dlRunning > 0, dlDir: DL_DIR,
     settings: { dl: S.settings.dl, stars: S.settings.stars, every: S.settings.every, pre: S.settings.pre, token: S.settings.token ? 'ui' : env.GITHUB_TOKEN ? 'env' : '', notify: n },
@@ -377,8 +381,13 @@ const routes = {
   },
   'POST /api/delete': b => {
     const i = S.items.findIndex(it => key(it) === b.k);
-    if (i >= 0) { S.items.splice(i, 1); delete S.data[b.k]; delete S.seen[b.k]; persist(); }
+    if (i >= 0) { S.items.splice(i, 1); delete S.data[b.k]; delete S.seen[b.k]; delete S.desc[b.k]; persist(); }
     return publicState();
+  },
+  'POST /api/desc': b => {
+    const it = S.items.find(x => key(x) === b.k); if (!it) throw new Error('запись не найдена');
+    const t = DESC.clip(b.text); if (t) it.desc = t; else delete it.desc;
+    persist(); return publicState();
   },
   'POST /api/ack': b => {
     for (const k of b.all ? Object.keys(S.data) : [b.k]) if (S.data[k]) { S.data[k].isNew = false; if (S.data[k].tag) S.seen[k] = S.data[k].tag; }

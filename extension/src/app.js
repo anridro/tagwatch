@@ -32,7 +32,7 @@ function status(msg) {
 }
 
 function card(it) {
-  const i = st.items.indexOf(it), k = key(it), d = st.data[k] || {};
+  const i = st.items.indexOf(it), k = key(it), d = st.data[k] || {}, dsc = TagwatchDesc.text(it, d, st.desc || {}, key);
   const pl = d.assets ? SM.classify(d.assets) : {};
   const chips = d.commit ? '' : SM.PLAT.map(([p]) => pl[p] ? `<span class="plat">${p}<small>${esc([...pl[p].arch].join(', '))}</small></span>` : `<span class="plat off">${p}</span>`).join('')
     + (pl['Другое'] ? `<span class="plat off" title="${esc(pl['Другое'].files.map(f => f.name).join(', '))}">без явной платформы: ${pl['Другое'].files.length}</span>` : '');
@@ -46,6 +46,7 @@ function card(it) {
     ${d.tag ? `<a class="ver" href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.commit ? 'коммит ' + d.tag : d.tag)}</a><span class="date">${SM.fmtDate(d.date)}, ${SM.ago(d.date)}</span>` : '<span class="date">ещё не проверялся</span>'}
     ${d.pre ? '<span class="pre">pre-release</span>' : ''}${d.isNew ? `<button class="badge" data-ack="${i}" title="Отметить как просмотренное">новое</button>` : ''}
     ${d.assets && d.assets.length && !d.commit ? `<button class="x" data-dl="${esc(k)}" title="Скачать файлы этой версии">Скачать</button>` : ''}<button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}"${d.assets && d.assets.length && !d.commit ? ' style="margin-left:0"' : ''}>Удалить</button></div>
+    ${dsc ? `<p class="desc">${esc(dsc)} <button class="link" data-desc="${i}" title="Своё описание">изменить</button></p>` : `<p class="desc none"><button class="link" data-desc="${i}">добавить описание</button></p>`}
     ${kind ? `<p class="kind">${esc(kind)}</p>` : ''}${chips ? `<div class="plats">${chips}</div>` : ''}${d.downloaded ? `<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.files.length}, ${new Date(d.downloaded.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</p>` : ''}${files}
     ${needPerm ? `<p class="err">Нужно разрешение на доступ к ${esc(it.host)}. <button class="link" data-perm="${i}">Разрешить</button></p>` : d.error ? `<p class="err">${esc(d.error)}</p>` : ''}</article>`;
 }
@@ -110,6 +111,10 @@ $('list').addEventListener('click', async e => {
     const r = await chrome.runtime.sendMessage({cmd: 'download', k: dlb.dataset.dl});
     status(r.error ? r.error : r.total ? 'Отправлено в загрузки: ' + r.n + ' из ' + r.total + ' файлов, папка «' + r.folder + '».' : 'Нет файлов под выбранные платформы, архитектуры и маску (настройки в «Автоскачивании»).');
     dlb.disabled = false; return; }
+  const db = e.target.closest('[data-desc]');
+  if (db) { const it = st.items[+db.dataset.desc], cur = TagwatchDesc.text(it, st.data[key(it)], st.desc || {}, key);
+    const t = prompt('Краткое описание программы (пусто — взять с сайта):', it.desc || cur);
+    if (t !== null) await SM.setDesc(key(it), t); return; }
   const del = e.target.closest('[data-del]'), ack = e.target.closest('[data-ack]'), perm = e.target.closest('[data-perm]');
   if (perm) { const it = st.items[+perm.dataset.perm]; if (await askOrigins([it])) chrome.runtime.sendMessage({cmd:'check', only:[key(it)]}); else reload(); return; }
   const cur = await SM.get(['items','data','seen']);

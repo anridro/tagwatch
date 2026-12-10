@@ -31,7 +31,7 @@
       if (!Array.isArray(list)) throw new Error('GitHub вернул не список');
       for (const r of list) {
         const repo = r && (r.full_name || (r.repo && r.repo.full_name));
-        if (repo) out.push(repo);
+        if (repo) { out.push(repo); (out.desc ??= {})[repo.toLowerCase()] = (r.description || (r.repo && r.repo.description) || ''); }
       }
       if (list.length < 100) break;
     }

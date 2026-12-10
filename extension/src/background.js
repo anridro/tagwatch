@@ -1,6 +1,6 @@
 /* Фон: расписание, проверка, уведомления, счётчик на иконке.
    Chrome запускает этот файл как service worker, Firefox как фоновую страницу (core.js уже подключён). */
-if (typeof SM === 'undefined' && typeof importScripts === 'function') importScripts('stars.js', 'fourpda.js', 'core.js', 'dl.js');
+if (typeof SM === 'undefined' && typeof importScripts === 'function') importScripts('stars.js', 'fourpda.js', 'desc.js', 'core.js', 'dl.js');
 
 const APP = chrome.runtime.getURL('app.html');
 

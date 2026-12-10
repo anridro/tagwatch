@@ -79,7 +79,8 @@
     if (!ver) throw new Error('в шапке темы не нашлась строка «Версия: …»');
     const v = ver.trim().split(/\s+/)[0].replace(/[А-Яа-яЁё].*$/, '');
     if (!v) throw new Error('в шапке темы не нашлась строка «Версия: …»');
-    return { title, version: v.slice(0, 40), date, post, direct };
+    const dsc = (t.match(/Краткое описание\s*:?\s*\n?([^\n]{3,400})/i) || [])[1] || '';
+    return { title, version: v.slice(0, 40), date, post, direct, desc: dsc.trim() };
   }
 
   /* Файлы из сообщения с новой версией. */
@@ -109,7 +110,7 @@
       } catch (e) { /* без файлов, но версия есть */ }
     }
     return {
-      tag: t.version, name: t.title, date: t.date, url: topicUrl(id), assets: assets.map(a => ({ name: a.name, url: a.url })),
+      tag: t.version, name: t.title, desc: t.desc, date: t.date, url: topicUrl(id), assets: assets.map(a => ({ name: a.name, url: a.url })),
       note: logged ? (assets.length ? '' : 'файлы новой версии в теме не найдены') : 'вы не вошли в 4PDA: версия видна, а файлы скачиваются только после входа',
       fourpda: true,
     };

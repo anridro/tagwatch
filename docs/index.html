@@ -51,6 +51,9 @@ details ul{margin:6px 0 0;padding-left:18px;columns:2 280px}
 details a,.bm a{color:var(--sky);overflow-wrap:anywhere}
 h2{font-size:22px;font-weight:600;margin:30px 0 4px}
 .kind{color:var(--mute);font-size:13px;margin-top:6px}
+.desc{margin:6px 0 0;font-size:14px;line-height:1.4;opacity:.85;overflow-wrap:anywhere}
+.desc.none{opacity:.55;margin-top:2px}
+.desc .link{background:none;border:0;padding:0 2px;min-height:0;font:inherit;font-size:12px;color:var(--sky);text-decoration:underline;cursor:pointer;opacity:.8}
 .bm{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .err{color:var(--pink);margin-top:8px;font-size:14px}
 .empty{color:var(--mute);padding:30px 0}
@@ -354,6 +357,60 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
 });
 </script>
 <script>
+/* Tagwatch: краткое описание программы под названием.
+   Один код в веб-странице, расширении и Docker-версии (копии: extension/src/desc.js, docker/app/public/desc.js,
+   встроенная в docs/index.html; раскладывает shared/sync.sh).
+
+   Откуда берётся описание:
+   - GitHub (релизы, файл в репозитории): поле description репозитория, запрос /repos/owner/repo;
+   - Gitea / Codeberg: то же поле через /api/v1/repos/owner/repo;
+   - избранное GitHub: описание приходит вместе со списком звёзд, отдельный запрос не нужен;
+   - 4PDA: строка «Краткое описание» из шапки темы (берёт fourpda.js при проверке).
+   Описания хранятся отдельно от результатов проверки (map: ключ записи → {t: текст, at: время})
+   и обновляются раз в 30 дней, чтобы не тратить лимит запросов GitHub. */
+(function (root) {
+  const TTL = 30 * 864e5;
+  const clip = s => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > 300 ? s.slice(0, 297).replace(/\s+\S*$/, '') + '…' : s; };
+
+  /* Адрес API с описанием для записи или null. */
+  function apiUrl(it, ghApi) {
+    if (it.kind === 'gh' || it.kind === 'ghpath') return { url: (ghApi || 'https://api.github.com').replace(/\/$/, '') + '/repos/' + it.repo, gh: true };
+    if (it.kind === 'gitea') return { url: 'https://' + it.host + '/api/v1/repos/' + it.repo, gh: false };
+    return null;
+  }
+
+  /* Записи, у которых описания нет или оно устарело. */
+  const stale = (items, map, key, now) => items.filter(it => {
+    if (!apiUrl(it)) return false;
+    const e = map[key(it)]; return !e || (now || Date.now()) - (e.at || 0) > TTL;
+  });
+
+  /* Догружает описания. fetchJson(url, gh) → объект репозитория или ошибка.
+     max — сколько запросов сделать за раз; left() — сколько запросов GitHub осталось (или null). */
+  async function fill(items, map, key, fetchJson, opts) {
+    const o = opts || {}, now = Date.now();
+    const list = stale(items, map, key, now).slice(0, o.max == null ? 50 : o.max);
+    let n = 0;
+    for (let i = 0; i < list.length; i += 6) {
+      const left = o.left ? o.left() : null;
+      if (left != null && left < 15) break;          // запас запросов оставляем на проверку версий
+      await Promise.all(list.slice(i, i + 6).map(async it => {
+        const a = apiUrl(it, o.ghApi);
+        try { const j = await fetchJson(a.url, a.gh); map[key(it)] = { t: clip(j && j.description), at: now }; n++; }
+        catch (e) { if (e && e.nf) map[key(it)] = { t: '', at: now }; }
+      }));
+    }
+    return n;
+  }
+
+  /* Описание для показа: своё у записи, из проверки (4PDA) или из кэша. */
+  const text = (it, d, map, key) => clip(it.desc || (d && d.desc) || (map[key(it)] || {}).t || '');
+
+  const api = { TTL, clip, apiUrl, stale, fill, text };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TagwatchDesc = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 /* Tagwatch: автоматическое отслеживание избранного (звёзд) аккаунта GitHub.
    Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/stars.js,
    docker/app/public/stars.js; раскладывает shared/sync.sh).
@@ -460,7 +517,7 @@ function parse(raw,group){
 }
 const key=it=>it.kind+':'+(it.host||'')+(it.repo||it.url)+(it.path?'/'+it.path:'');
 function defaults(){const out=[];for(const g in DEF)for(const s of DEF[g]){const it=parse(s,g);if(it&&!out.some(o=>key(o)===key(it)))out.push(it)}return out}
-let items=load('items',null)||defaults(),seen=load('seen2',{}),data=load('data2',{}),token=load('token',''),timer=null;
+let items=load('items',null)||defaults(),seen=load('seen2',{}),data=load('data2',{}),descs=load('desc',{}),token=load('token',''),timer=null;
 $('every').value=String(load('every',360));$('pre').checked=load('pre',false);
 
 function classify(assets){
@@ -506,8 +563,10 @@ async function syncStars(force){
   try{
     const repos=await TagwatchStars.fetchStarred(o,token,u=>api(u,1));
     const r=TagwatchStars.merge(items,repos,o,parse,key);
-    for(const it of r.removed){delete data[key(it)];delete seen[key(it)]}
-    items=r.items;save('items',items);save('data2',data);save('seen2',seen);
+    for(const it of r.removed){delete data[key(it)];delete seen[key(it)];delete descs[key(it)]}
+    items=r.items;
+    if(repos.desc){for(const it of items)if(it.kind==='gh'&&repos.desc[it.repo.toLowerCase()]!=null)descs[key(it)]={t:TagwatchDesc.clip(repos.desc[it.repo.toLowerCase()]),at:Date.now()};save('desc',descs)}
+    save('items',items);save('data2',data);save('seen2',seen);
     save('stars',{...o,last:Date.now(),count:repos.length,error:''});starInfo();
     return {added:r.added.length,removed:r.removed.length,count:repos.length};
   }catch(e){save('stars',{...o,last:Date.now(),error:e.message});starInfo();return {error:e.message}}
@@ -528,10 +587,15 @@ async function checkAll(){
     render();
   }));
   save('data2',data);save('seen2',seen);save('last',Date.now());
+  await fillDesc(list);
   const t=new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
   $('status').textContent='Проверено в '+t+(fresh.length?'. Новое: '+fresh.join(', '):'. Нового нет')+'.'+(load('left',null)!=null?' Осталось запросов GitHub: '+load('left')+'.':'');
   if(fresh.length)notify(fresh);
   if(freshIt.length&&dlOpts().on)dlAuto(freshIt);
+}
+/* краткие описания: раз в 30 дней, с запасом лимита GitHub */
+async function fillDesc(list){
+  try{const n=await TagwatchDesc.fill(list,descs,key,(u,gh)=>api(u,gh),{left:()=>{const l=load('left',null);return l==null?null:+l},max:30});if(n){save('desc',descs);render()}}catch(e){}
 }
 function notify(list){
   document.title='('+list.length+') Tagwatch';
@@ -543,7 +607,7 @@ function fmtDate(s){return s?new Date(s).toLocaleDateString('ru-RU',{day:'numeri
 function ago(s){const d=Math.floor((Date.now()-new Date(s))/864e5);return d<1?'сегодня':d===1?'вчера':d+' дн. назад'}
 function size(b){return b>1e6?(b/1e6).toFixed(1)+' МБ':Math.round(b/1e3)+' КБ'}
 function card(it){
-  const i=items.indexOf(it),k=key(it),d=data[k]||{};const pl=d.assets?classify(d.assets):{};
+  const i=items.indexOf(it),k=key(it),d=data[k]||{},dsc=TagwatchDesc.text(it,d,descs,key);const pl=d.assets?classify(d.assets):{};
   const chips=d.commit?'':PLAT.map(([p])=>pl[p]?`<span class="plat">${p}<small>${esc([...pl[p].arch].join(', '))}</small></span>`:`<span class="plat off">${p}</span>`).join('')+(pl['Другое']?`<span class="plat off" title="${esc(pl['Другое'].files.map(f=>f.name).join(', '))}">без явной платформы: ${pl['Другое'].files.length}</span>`:'');
   const files=d.assets&&d.assets.length?`<details><summary>Файлы релиза (${d.assets.length})</summary><ul>${d.assets.map(a=>`<li><a href="${esc(a.url)}">${esc(a.name)}</a> <span class="date">${size(a.size)}</span></li>`).join('')}</ul></details>`:(d.tag&&!d.commit?'<p class="date">В релизе нет прикреплённых сборок, только исходный код.</p>':'');
   const kind=[it.kind==='gitea'?'не GitHub: '+it.host:'',it.via?'из ссылки '+it.via+(it.pre?', с pre-release':'')+(it.filter?', файлы: '+it.filter:''):'',d.note||'',d.commit&&d.name?'«'+d.name+'»':''].filter(Boolean).join(' · ');
@@ -552,6 +616,7 @@ function card(it){
     ${d.tag?`<a class="ver" href="${esc(d.url)}" style="text-decoration:none">${esc(d.commit?'коммит '+d.tag:d.tag)}</a><span class="date">${fmtDate(d.date)}, ${ago(d.date)}</span>`:'<span class="date">ещё не проверялся</span>'}
     ${d.pre?'<span class="pre">pre-release</span>':''}${d.isNew?`<button class="badge" data-ack="${i}" title="Отметить как просмотренное" style="min-height:28px;border:0">новое</button>`:''}
     ${d.assets&&d.assets.length&&!d.commit?`<button class="x" data-dl="${i}" title="Скачать файлы этой версии">Скачать</button>`:''}<button class="x" data-del="${i}" aria-label="Удалить ${esc(label(it))}"${d.assets&&d.assets.length&&!d.commit?' style="margin-left:0"':''}>Удалить</button></div>
+    ${dsc?`<p class="desc">${esc(dsc)} <button class="link" data-desc="${i}" title="Своё описание">изменить</button></p>`:`<p class="desc none"><button class="link" data-desc="${i}">добавить описание</button></p>`}
     ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${d.downloaded?`<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.n}</p>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
 }
 function render(){
@@ -563,6 +628,7 @@ function render(){
 }
 $('list').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
+  const db=e.target.closest('[data-desc]');if(db){const it=items[+db.dataset.desc];const t=prompt('Краткое описание программы (пусто — взять с сайта):',it.desc||TagwatchDesc.text(it,data[key(it)],descs,key));if(t!==null){const c=TagwatchDesc.clip(t);if(c)it.desc=c;else delete it.desc;save('items',items);render()}return}
   const dlb=e.target.closest('[data-dl]');if(dlb){dlb.disabled=true;$('status').textContent='Скачиваю…';dlVersion(items[+dlb.dataset.dl],true).then(r=>{$('status').textContent=r.total?'Скачано файлов: '+r.n+' из '+r.total+(r.where?', папка '+r.where:'')+'.':'Нет файлов под выбранные платформы, архитектуры и маску (настройки в «Автоскачивании»).'},err=>{$('status').textContent='Не удалось скачать: '+err.message}).finally(()=>{dlb.disabled=false});return}
   if(del){const it=items[+del.dataset.del];items.splice(+del.dataset.del,1);delete data[key(it)];delete seen[key(it)];save('items',items);save('data2',data);save('seen2',seen);render();warn()}
   if(ack){const k=key(items[+ack.dataset.ack]);data[k].isNew=false;seen[k]=data[k].tag;save('data2',data);save('seen2',seen);document.title='Tagwatch';render()}
@@ -574,6 +640,7 @@ $('add').addEventListener('submit',async e=>{
   if(!added.length){$('status').textContent='Ничего нового: ссылка не распознана или уже в списке.';return}
   save('items',items);$('inp').value='';render();warn();
   for(const it of added)if(it.kind!=='link'){try{const d=await fetchItem(it);d.checked=Date.now();data[key(it)]=d;seen[key(it)]=d.tag}catch(err){data[key(it)]={error:err.message}}}
+  await fillDesc(added);
   $('status').textContent='Добавлено: '+added.length+'.';save('data2',data);save('seen2',seen);render();
 });
 $('refresh').addEventListener('click',checkAll);
@@ -611,6 +678,7 @@ async function ioApply(its,mode){
   $('status').textContent=(mode==='replace'?'Список заменён: '+items.length+' ссылок.':'Импорт: добавлено '+r.added+' из '+its.length+(r.skipped?', остальные уже были в списке.':'.'))+(fresh.length?' Проверяю новые…':'');
   if(!fresh.length)return;const msg=$('status').textContent.replace(' Проверяю новые…','');
   for(let i=0;i<fresh.length;i+=6)await Promise.all(fresh.slice(i,i+6).map(async it=>{const k=key(it);try{const d=await fetchItem(it);d.checked=Date.now();data[k]=d;seen[k]=d.tag}catch(err){data[k]={error:err.message}}}));
+  await fillDesc(fresh);
   save('data2',data);save('seen2',seen);render();$('status').textContent=msg+' Новые проверены.';
 }
 $('iobtn').addEventListener('click',()=>{$('io').hidden=!$('io').hidden;if(!$('io').hidden)ioGroups()});

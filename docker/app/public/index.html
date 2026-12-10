@@ -51,6 +51,9 @@ details ul{margin:6px 0 0;padding-left:18px;columns:2 280px}
 details a,.bm a{color:var(--sky);overflow-wrap:anywhere}
 h2{font-size:22px;font-weight:600;margin:30px 0 4px}
 .kind{color:var(--mute);font-size:13px;margin-top:6px}
+.desc{margin:6px 0 0;font-size:14px;line-height:1.4;opacity:.85;overflow-wrap:anywhere}
+.desc.none{opacity:.55;margin-top:2px}
+.desc .link{background:none;border:0;padding:0 2px;min-height:0;font:inherit;font-size:12px;color:var(--sky);text-decoration:underline;cursor:pointer;opacity:.8}
 .bm{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
 .err{color:var(--pink);margin-top:8px;font-size:14px}
 .empty{color:var(--mute);padding:30px 0}
@@ -257,6 +260,7 @@ function card(it){
     ${d.tag?`<a class="ver" href="${esc(d.url)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(d.commit?'коммит '+d.tag:d.tag)}</a><span class="date">${fmtDate(d.date)}, ${ago(d.date)}</span>`:'<span class="date">ещё не проверялся</span>'}
     ${d.pre?'<span class="pre">pre-release</span>':''}${d.isNew?`<button class="badge" data-ack="${esc(it.k)}" title="Отметить как просмотренное" style="min-height:28px;border:0">новое</button>`:''}
     ${d.assets&&d.assets.length&&!d.commit?`<button class="x" data-dl="${esc(it.k)}" title="Скачать файлы этой версии в папку загрузок" style="margin-left:auto">Скачать</button>`:''}<button class="x"${d.assets&&d.assets.length&&!d.commit?' style="margin-left:0"':''} data-del="${esc(it.k)}" aria-label="Удалить ${esc(it.label)}">Удалить</button></div>
+    ${it.descText?`<p class="desc">${esc(it.descText)} <button class="link" data-desc="${esc(it.k)}" title="Своё описание">изменить</button></p>`:`<p class="desc none"><button class="link" data-desc="${esc(it.k)}">добавить описание</button></p>`}
     ${kind?`<p class="kind">${esc(kind)}</p>`:''}${chips?`<div class="plats">${chips}</div>`:''}${d.downloaded?`<p class="kind">Скачано: ${esc(d.downloaded.tag)}, файлов ${d.downloaded.files.length}, ${dt(d.downloaded.at)}</p>`:''}${files}${d.error?`<p class="err">${esc(d.error)}</p>`:''}</article>`;
 }
 function render(){
@@ -276,7 +280,8 @@ function warn(){const m=+S.settings.every,n=S.items.filter(i=>i.kind!=='link').l
 
 $('list').addEventListener('click',async e=>{
   const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
-  const dl=e.target.closest('[data-dl]');
+  const dl=e.target.closest('[data-dl]'),db=e.target.closest('[data-desc]');
+  if(db){const it=S.items.find(x=>x.k===db.dataset.desc);const t=prompt('Краткое описание программы (пусто — взять с сайта):',it.desc||it.descText||'');if(t!==null)try{apply(await call('api/desc',{k:it.k,text:t}))}catch(err){$('status').textContent=err.message}return}
   if(dl){dl.disabled=true;$('status').textContent='Скачиваю…';try{const r=await call('api/download',{k:dl.dataset.dl});apply(r);$('status').textContent=r.result}catch(err){$('status').textContent=err.message}return}
   try{if(del)apply(await call('api/delete',{k:del.dataset.del}));if(ack)apply(await call('api/ack',{k:ack.dataset.ack}))}catch(err){$('status').textContent=err.message}
 });
