@@ -15,6 +15,10 @@ services:
       TZ: Asia/Tashkent
       CHECK_INTERVAL: "360"       # минуты; можно 30m, 6h, 1d; 0 = только вручную
       GITHUB_TOKEN: ""            # github_pat_… (только чтение публичных репозиториев)
+      GITHUB_STARS_USER: ""       # ник GitHub: его избранное (звёзды) само попадёт в список
+      GITHUB_STARS_REMOVE: ""     # 1: убирать из списка репозитории, с которых сняли звезду
+      FOURPDA_COOKIE: ""          # необязательно: cookie 4pda.to из вашего браузера, см. README
+      FOURPDA_UA: ""              # User-Agent того же браузера
       INCLUDE_PRERELEASE: "false"
       # Автоскачивание новых версий (можно настроить и в веб-интерфейсе):
       # DOWNLOAD_ENABLED: "true"

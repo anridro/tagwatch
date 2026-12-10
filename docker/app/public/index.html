@@ -114,6 +114,18 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
     <p id="iopreview" class="hint"></p>
   </details>
 
+  <details class="panel" id="starp"><summary>★ Избранное GitHub</summary>
+    <p class="hint">Контейнер сам добавляет в список репозитории, которым вы поставили звезду на GitHub, и проверяет их обновления. Новые звёзды подхватываются при каждой проверке. Звёзды публичны: достаточно ника, токен не нужен.</p>
+    <div class="grid">
+      <label>Ник на GitHub<input id="staruser" autocomplete="off" placeholder="например, anridro"></label>
+      <label>Группа<input id="stargroup" autocomplete="off" placeholder="★ Избранное GitHub"></label>
+    </div>
+    <div class="row"><label class="chk"><input type="checkbox" id="staron" style="min-height:auto;flex:none"> Добавлять избранное автоматически</label>
+      <label class="chk"><input type="checkbox" id="starremove" style="min-height:auto;flex:none"> Убирать из списка, если звезду сняли</label></div>
+    <div class="row"><button class="pri" type="button" id="starsave">Сохранить и синхронизировать</button></div>
+    <p class="hint" id="starinfo"></p>
+  </details>
+
   <details class="panel" id="dlp"><summary>Автоскачивание новых версий</summary>
     <p class="hint">Когда выходит новая версия, контейнер сам скачивает её файлы в папку <code id="dldir">/downloads</code> (на NAS это папка, подключённая в docker-compose.yml) по схеме <code>программа/версия/файл</code>. Кнопка «Скачать» на карточке скачивает текущую версию вручную.</p>
     <div class="row"><label class="chk"><input type="checkbox" id="dlon" style="min-height:auto;flex:none"> Скачивать новые версии автоматически</label></div>
@@ -175,6 +187,7 @@ textarea{font:13px/1.5 ui-monospace,Consolas,monospace;width:100%;min-height:160
 <script src="io.js"></script>
 <script src="view.js"></script>
 <script src="dl.js"></script>
+<script src="stars.js"></script>
 <script>
 {
 const PLAT=[
@@ -205,7 +218,7 @@ function apply(st){
   for(const el of document.querySelectorAll('[data-n]')){const n=S.settings.notify[el.dataset.n];if(!n)continue;
     if('set' in n){el.placeholder=n.set?(n.env?'задан в переменных контейнера':'задан, оставьте пустым чтобы не менять'):'не задан'}
     else{if(document.activeElement!==el)el.value=n.value;if(n.env)el.placeholder='из переменных: '+n.env}}
-  dlFill();
+  dlFill();starFill();
   $('tz').textContent=S.tz?'Часовой пояс контейнера: '+S.tz+'.':'';
   const n=Object.values(S.data).filter(d=>d.isNew).length;document.title=(n?'('+n+') ':'')+'Tagwatch';
   clearTimeout(poll);poll=setTimeout(refreshState,S.running?1500:30000);
@@ -326,6 +339,17 @@ $('dlp').addEventListener('input',()=>dlTouched=true);
 $('dlsave').addEventListener('click',async()=>{const dl={on:$('dlon').checked,arch:$('dlarch').value,mask:$('dlmask').value,keep:+$('dlkeep').value,plats:[...$('dlplats').querySelectorAll('input:checked')].map(c=>c.value)};
   if(dl.mask)try{new RegExp(dl.mask)}catch(e){$('status').textContent='Маска не похожа на регулярное выражение: '+e.message;return}
   try{dlTouched=false;apply(await call('api/settings',{dl}));$('status').textContent='Настройки скачивания сохранены'+(dl.on?'. Новые версии будут скачиваться автоматически.':'.')}catch(e){$('status').textContent=e.message}});
+/* Избранное GitHub */
+let starTouched=false;
+function starFill(){const o=S.settings.stars;if(!o)return;
+  $('starinfo').textContent=o.error?'Ошибка: '+o.error:o.last?'Синхронизировано '+new Date(o.last).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', в избранном '+o.count+' репозиториев.':'Ещё не синхронизировалось.';
+  if(starTouched)return;$('staruser').value=o.user||'';$('stargroup').value=o.group||'';$('staron').checked=!!o.on;$('starremove').checked=!!o.remove}
+$('starp').addEventListener('input',()=>starTouched=true);
+$('starsave').addEventListener('click',async()=>{const stars={user:$('staruser').value,group:$('stargroup').value,on:$('staron').checked,remove:$('starremove').checked};
+  if(!stars.user.trim()&&!S.settings.token){$('status').textContent='Укажите ник на GitHub.';return}
+  $('starsave').disabled=true;$('status').textContent='Загружаю избранное GitHub…';
+  try{starTouched=false;apply(await call('api/settings',{stars}));const r=await call('api/stars',{});apply(r);$('status').textContent='Избранное: '+r.result}catch(e){$('status').textContent=e.message}
+  $('starsave').disabled=false});
 const V=TagwatchView.make({label:it=>it.label,updated:it=>{const d=S.data[it.k];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=S.data[it.k];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
 V.bar($('vbar'),render);
 refreshState();

@@ -2,13 +2,13 @@
 import json, shutil, zipfile, pathlib, sys
 ROOT = pathlib.Path(__file__).parent
 SRC, OUT = ROOT / 'src', ROOT / 'build'
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 base = {
   "manifest_version": 3,
   "name": "Tagwatch",
   "short_name": "Tagwatch",
   "version": VERSION,
-  "description": "Следит за релизами программ на GitHub, Gitea и Codeberg: новая версия, дата и платформы сборок. Уведомления и счётчик на иконке.",
+  "description": "Следит за новыми версиями программ на GitHub, Gitea, Codeberg и форуме 4PDA: версия, дата, сборки, автоскачивание. Уведомления и счётчик на иконке.",
   "icons": {s: f"icons/{s}.png" for s in ("16", "32", "48", "128")},
   "action": {"default_popup": "popup.html", "default_title": "Tagwatch",
              "default_icon": {s: f"icons/{s}.png" for s in ("16", "32", "48")}},
@@ -19,7 +19,7 @@ base = {
 }
 targets = {
   'chrome': {**base, "background": {"service_worker": "background.js"}, "minimum_chrome_version": "123"},
-  'firefox': {**base, "background": {"scripts": ["core.js", "dl.js", "background.js"]},
+  'firefox': {**base, "background": {"scripts": ["stars.js", "fourpda.js", "core.js", "dl.js", "background.js"]},
               "browser_specific_settings": {"gecko": {"id": "tagwatch@extension", "strict_min_version": "140.0",
                                                       "data_collection_permissions": {"required": ["none"]}},
                                                       "gecko_android": {"strict_min_version": "142.0"}}},

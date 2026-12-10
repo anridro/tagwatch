@@ -33,6 +33,8 @@ function parseInner(s, group) {
     if (it) { it.src = s; it.pre = !!st.includePrereleases; if (st.apkFilterRegEx) it.filter = st.apkFilterRegEx; if (j.name) it.title = j.name; it.via = 'Obtainium'; }
     return it;
   } catch (e) { return null; } }
+  const tp = Tagwatch4PDA.parseUrl(s);
+  if (tp) return {kind:'4pda',topic:tp,url:Tagwatch4PDA.topicUrl(tp),group};
   let m = s.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/);
   if (m) return {kind:'ghpath',repo:m[1]+'/'+m[2],path:m[4],url:'https://github.com/'+m[1]+'/'+m[2]+'/blob/'+m[3]+'/'+m[4],group};
   m = s.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)\/(?:blob|tree)\/[^\/]+\/([^#?]+)/);
@@ -46,10 +48,10 @@ function parseInner(s, group) {
   return null;
 }
 const key = it => it.kind+':'+(it.host||'')+(it.repo||it.url)+(it.path?'/'+it.path:'');
-const label = it => it.title || (it.kind==='ghpath' ? it.repo+' / '+it.path.split('/').pop() : it.repo || it.url);
+const label = it => it.title || (it.kind==='4pda' ? '4PDA: тема '+it.topic : it.kind==='ghpath' ? it.repo+' / '+it.path.split('/').pop() : it.repo || it.url);
 const home = it => it.kind==='ghpath' ? it.url : it.kind==='gitea' ? 'https://'+it.host+'/'+it.repo+'/releases' : it.kind==='gh' ? 'https://github.com/'+it.repo+'/releases' : it.url;
 const source = it => it.src || (it.kind==='gh' ? 'https://github.com/'+it.repo : it.kind==='gitea' ? 'https://'+it.host+'/'+it.repo : it.url);
-const originOf = it => it.kind==='gitea' ? 'https://'+it.host+'/*' : null;
+const originOf = it => it.kind==='gitea' ? 'https://'+it.host+'/*' : it.kind==='4pda' ? 'https://4pda.to/*' : null;
 const group = it => it.group || 'Мои';
 
 function defaults() {
@@ -74,7 +76,7 @@ function toText(items) {
 }
 
 /* Хранилище */
-const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:'',dl:{on:false,plats:['Windows','Android'],arch:'',mask:'',keep:3,folder:'Tagwatch'},dlHist:{}};
+const DEFAULTS = {items:null,seen:{},data:{},token:'',every:360,pre:false,notify:true,last:0,left:null,checking:0,lastResult:'',dl:{on:false,plats:['Windows','Android'],arch:'',mask:'',keep:3,folder:'Tagwatch'},dlHist:{},stars:{on:false,user:'',group:'★ Избранное GitHub',remove:false,last:0,count:0,error:''}};
 async function get(keys) {
   const ks = keys || Object.keys(DEFAULTS);
   const r = await chrome.storage.local.get(ks);
@@ -112,7 +114,18 @@ async function api(url, gh, ctx) {
 const commitInfo = c => ({tag:c.sha.slice(0,7),name:(c.commit.message||'').split('\n')[0],date:c.commit.committer.date,url:c.html_url,commit:true});
 const relInfo = rel => ({tag:rel.tag_name,name:rel.name,date:rel.published_at||rel.created_at,url:rel.html_url,pre:rel.prerelease,assets:(rel.assets||[]).map(a=>({name:a.name,url:a.browser_download_url,size:a.size}))});
 
+/* 4PDA: запросы идут с cookie браузера, то есть от имени аккаунта, под которым вы вошли на 4pda.to.
+   Пароль Tagwatch не видит и не хранит. Страницы форума в windows-1251. */
+async function pdaText(url) {
+  let r;
+  try { r = await fetch(url, {credentials:'include', cache:'no-store'}); }
+  catch (e) { throw new Error('нет связи с 4PDA или нет разрешения на доступ к 4pda.to'); }
+  const html = new TextDecoder('windows-1251').decode(await r.arrayBuffer());
+  return {status:r.status, html};
+}
+
 async function fetchItem(it, ctx) {
+  if (it.kind === '4pda') return Tagwatch4PDA.check(it.topic, pdaText);
   const G = 'https://api.github.com/repos/' + it.repo;
   if (it.kind === 'ghpath') {
     const c = await api(G+'/commits?per_page=1&path='+encodeURIComponent(it.path), 1, ctx);
@@ -137,6 +150,24 @@ async function fetchItem(it, ctx) {
   return {...commitInfo(c[0]), note:'релизов нет, показан последний коммит'};
 }
 
+/* Избранное GitHub: добавляет в список репозитории со звёздами аккаунта (и убирает снятые, если включено). */
+async function syncStars(ctx, force) {
+  const {stars} = await get(['stars']);
+  const o = TagwatchStars.norm(stars);
+  if (!o.on && !force) return null;
+  try {
+    const repos = await TagwatchStars.fetchStarred(o, ctx.token, u => api(u, 1, ctx));
+    const cur = await get(['items','data','seen']);
+    const r = TagwatchStars.merge(cur.items, repos, o, parse, key);
+    for (const it of r.removed) { delete cur.data[key(it)]; delete cur.seen[key(it)]; }
+    await set({items: r.items, data: cur.data, seen: cur.seen, stars: {...o, last: Date.now(), count: repos.length, error: ''}});
+    return {added: r.added.map(key), removed: r.removed.length, count: repos.length};
+  } catch (e) {
+    await set({stars: {...o, last: Date.now(), error: e.message}});
+    return {error: e.message};
+  }
+}
+
 /* Проверка. only: ключи, которые проверить (для только что добавленных), без пометки «новое». */
 let running = null;
 function checkAll(opts = {}) {
@@ -146,8 +177,9 @@ function checkAll(opts = {}) {
   return p;
 }
 async function doCheck({only} = {}) {
-  const st = await get(['items','token','pre']);
+  let st = await get(['items','token','pre']);
   const ctx = {token:st.token, pre:st.pre, left:null};
+  if (!only) { const sr = await syncStars(ctx); if (sr && sr.added && sr.added.length) st = {...st, ...(await get(['items']))}; }
   const list = st.items.filter(i => i.kind !== 'link' && (!only || only.includes(key(i))));
   if (!only) await set({checking:Date.now()});
   const fresh = [], results = {};
@@ -156,7 +188,7 @@ async function doCheck({only} = {}) {
       try { results[key(it)] = {ok:await fetchItem(it, ctx)}; } catch (e) { results[key(it)] = {err:e.message}; }
     }));
     /* Пишем порциями и поверх свежего состояния, чтобы не затереть отметки «просмотрено». */
-    const cur = await get(['items','data','seen']);
+    const cur = await get(['items','data','seen']); let titled = false;
     const alive = new Set(cur.items.map(key));
     for (const it of list.slice(i, i+6)) {
       const k = key(it), r = results[k]; if (!alive.has(k)) continue;
@@ -167,9 +199,10 @@ async function doCheck({only} = {}) {
         else d.isNew = !!(old && old.isNew && old.tag === d.tag);
         if (!cur.seen[k] || only) cur.seen[k] = d.tag;
         cur.data[k] = d;
+        if (it.kind === '4pda' && d.name) { const ci = cur.items.find(x => key(x) === k); if (ci && !ci.title) { ci.title = d.name; titled = true; } }
       } else cur.data[k] = {...(old||{}), error:r.err};
     }
-    await set({data:cur.data, seen:cur.seen});
+    await set(titled ? {data:cur.data, seen:cur.seen, items:cur.items} : {data:cur.data, seen:cur.seen});
   }
   const errors = list.filter(it => results[key(it)].err).length;
   const out = {left:ctx.left};
@@ -182,7 +215,7 @@ function countNew(items, data) { return items.filter(i => data[key(i)]?.isNew).l
 
 /* Сколько запросов уходит на одну проверку и какой интервал безопасен без токена. */
 function limitInfo(items, every, hasToken) {
-  const n = items.filter(i => i.kind !== 'link').length, one = Math.round(n*1.3), lim = hasToken ? 5000 : 60;
+  const n = items.filter(i => i.kind !== 'link' && i.kind !== '4pda').length, one = Math.round(n*1.3), lim = hasToken ? 5000 : 60;
   const perHour = every ? Math.round(one*60/every) : 0;
   const safe = [1,5,15,30,60,180,360,720,1440].find(v => one*60/v <= 60) || 1440;
   return {n, one, lim, perHour, safe, tooOften: !!every && perHour > lim};
@@ -193,5 +226,5 @@ const fmtDate = s => s ? new Date(s).toLocaleDateString('ru-RU',{day:'numeric',m
 function ago(s) { const d = Math.floor((Date.now() - new Date(s)) / 864e5); return d < 1 ? 'сегодня' : d === 1 ? 'вчера' : d + ' дн. назад'; }
 const size = b => b > 1e6 ? (b/1e6).toFixed(1)+' МБ' : Math.round(b/1e3)+' КБ';
 
-globalThis.SM = {DEF,PLAT,INTERVALS,parse,key,label,home,source,originOf,group,defaults,fromText,toText,get,set,classify,fetchItem,checkAll,countNew,limitInfo,esc,fmtDate,ago,size};
+globalThis.SM = {pdaText,DEF,PLAT,INTERVALS,parse,key,label,home,source,originOf,group,defaults,fromText,toText,get,set,classify,fetchItem,checkAll,syncStars,countNew,limitInfo,esc,fmtDate,ago,size};
 })();

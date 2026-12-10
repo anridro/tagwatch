@@ -13,6 +13,8 @@ const DATA_DIR = env.DATA_DIR || '/data';
 const STATE_FILE = path.join(DATA_DIR, 'state.json');
 const DL_DIR = env.DOWNLOAD_DIR || '/downloads';
 const DL = require('./public/dl.js');
+const STARS = require('./public/stars.js');
+const PDA = require('./public/fourpda.js');
 const GH_API = (env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
 const PUBLIC = path.join(__dirname, 'public');
 const INTERVALS = [0, 1, 5, 15, 30, 60, 180, 360, 720, 1440, 2880, 4320, 10080];
@@ -56,6 +58,8 @@ function parse(raw, group) {
       return it;
     } catch (e) { return null; }
   }
+  const tp = PDA.parseUrl(s);
+  if (tp) return { kind: '4pda', topic: tp, url: PDA.topicUrl(tp), group, src: s };
   let m = s.match(/raw\.githubusercontent\.com\/([^\/]+)\/([^\/]+)\/([^\/]+)\/(.+)$/);
   if (m) return { kind: 'ghpath', repo: m[1] + '/' + m[2], path: m[4], url: 'https://github.com/' + m[1] + '/' + m[2] + '/blob/' + m[3] + '/' + m[4], group };
   m = s.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)\/(?:blob|tree)\/[^\/]+\/([^#?]+)/);
@@ -68,7 +72,7 @@ function parse(raw, group) {
   return null;
 }
 const key = it => it.kind + ':' + (it.host || '') + (it.repo || it.url) + (it.path ? '/' + it.path : '');
-const label = it => it.title || (it.kind === 'ghpath' ? it.repo + ' / ' + it.path.split('/').pop() : it.repo || it.url);
+const label = it => it.title || (it.kind === '4pda' ? '4PDA: тема ' + it.topic : it.kind === 'ghpath' ? it.repo + ' / ' + it.path.split('/').pop() : it.repo || it.url);
 const home = it => it.kind === 'ghpath' ? it.url : it.kind === 'gitea' ? 'https://' + it.host + '/' + it.repo + '/releases' : it.kind === 'gh' ? 'https://github.com/' + it.repo + '/releases' : it.url;
 const IO = require('./public/io.js')(parse, key);
 function defaults() { const out = []; for (const g in DEF) for (const s of DEF[g]) { const it = parse(s, g); if (it && !out.some(o => key(o) === key(it))) out.push(it); } return out; }
@@ -86,11 +90,12 @@ function envInterval() {
 let S = {
   items: null, seen: {}, data: {}, last: 0, left: null, lastResult: '',
   settings: { every: envInterval(), pre: envBool(env.INCLUDE_PRERELEASE), token: '', notify: {},
+    stars: STARS.norm({ on: !!env.GITHUB_STARS_USER, user: env.GITHUB_STARS_USER || '', remove: envBool(env.GITHUB_STARS_REMOVE) }),
     dl: DL.norm({ on: envBool(env.DOWNLOAD_ENABLED), plats: env.DOWNLOAD_PLATFORMS || DL.DEFAULTS.plats, arch: env.DOWNLOAD_ARCH || '', mask: env.DOWNLOAD_MASK || '', keep: env.DOWNLOAD_KEEP != null && env.DOWNLOAD_KEEP !== '' ? +env.DOWNLOAD_KEEP : 3 }) },
 };
 try {
   const loaded = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8'));
-  S = { ...S, ...loaded, settings: { ...S.settings, ...(loaded.settings || {}), notify: { ...(loaded.settings || {}).notify }, dl: DL.norm({ ...S.settings.dl, ...((loaded.settings || {}).dl || {}) }) } };
+  S = { ...S, ...loaded, settings: { ...S.settings, ...(loaded.settings || {}), notify: { ...(loaded.settings || {}).notify }, dl: DL.norm({ ...S.settings.dl, ...((loaded.settings || {}).dl || {}) }), stars: STARS.norm({ ...S.settings.stars, ...((loaded.settings || {}).stars || {}) }) } };
   log(`состояние загружено: ${(S.items || []).length} записей`);
 } catch (e) { if (e.code !== 'ENOENT') log('state.json не прочитан, начинаю заново:', e.message); }
 if (!Array.isArray(S.items)) {
@@ -137,7 +142,24 @@ async function api(url, gh) {
 const commitInfo = c => ({ tag: c.sha.slice(0, 7), name: (c.commit.message || '').split('\n')[0], date: c.commit.committer.date, url: c.html_url, commit: true });
 const relInfo = rel => ({ tag: rel.tag_name, name: rel.name, date: rel.published_at || rel.created_at, url: rel.html_url, pre: rel.prerelease, assets: (rel.assets || []).map(a => ({ name: a.name, url: a.browser_download_url, size: a.size })) });
 function rx(s) { try { return new RegExp(s, 'i'); } catch (e) { return /.*/; } }
+/* 4PDA: сервер ходит на форум с cookie, которые вы скопировали из своего браузера (FOURPDA_COOKIE)
+   и с тем же User-Agent (FOURPDA_UA). Без них 4PDA обычно отвечает проверкой «Кто здесь?». */
+const pdaHeaders = () => {
+  const h = { 'User-Agent': env.FOURPDA_UA || 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36' };
+  if (env.FOURPDA_COOKIE) h.Cookie = env.FOURPDA_COOKIE;
+  return h;
+};
+async function pdaText(url) {
+  let r;
+  try { r = await fetch(url, { headers: pdaHeaders(), signal: AbortSignal.timeout(25000) }); }
+  catch (e) { throw new Error('нет связи с 4pda.to (' + (e.cause?.code || e.name) + ')'); }
+  return { status: r.status, html: new TextDecoder('windows-1251').decode(await r.arrayBuffer()) };
+}
 async function fetchItem(it) {
+  if (it.kind === '4pda') {
+    try { return await PDA.check(it.topic, pdaText); }
+    catch (e) { if (/Кто здесь/.test(e.message) && !env.FOURPDA_COOKIE) throw new Error('4PDA не пускает сервер без проверки браузера: следите за этой темой в расширении Tagwatch или задайте FOURPDA_COOKIE и FOURPDA_UA (см. README)'); throw e; }
+  }
   const G = GH_API + '/repos/' + it.repo;
   if (it.kind === 'ghpath') {
     const c = await api(G + '/commits?per_page=1&path=' + encodeURIComponent(it.path), 1);
@@ -162,11 +184,32 @@ async function fetchItem(it) {
   return { ...commitInfo(c[0]), note: 'релизов нет, показан последний коммит' };
 }
 
+/* ---------- избранное GitHub ---------- */
+async function syncStars(force) {
+  const o = STARS.norm(S.settings.stars);
+  if (!o.on && !force) return null;
+  try {
+    const repos = await STARS.fetchStarred(o, tokenNow(), u => api(u, 1), GH_API);
+    const r = STARS.merge(S.items, repos, o, parse, key);
+    for (const it of r.removed) { delete S.data[key(it)]; delete S.seen[key(it)]; }
+    S.items = r.items;
+    S.settings.stars = { ...o, last: Date.now(), count: repos.length, error: '' };
+    if (r.added.length || r.removed.length) log(`избранное GitHub: добавлено ${r.added.length}, убрано ${r.removed.length}`);
+    persist();
+    return { added: r.added.length, removed: r.removed.length, count: repos.length };
+  } catch (e) {
+    S.settings.stars = { ...o, last: Date.now(), error: e.message };
+    log('избранное GitHub: ошибка', e.message); persist();
+    return { error: e.message };
+  }
+}
+
 /* ---------- проверка ---------- */
 let running = null, progress = null;
 function checkAll(reason) {
   if (running) return running;
   running = (async () => {
+    await syncStars();
     const list = S.items.filter(i => i.kind !== 'link');
     progress = { done: 0, total: list.length };
     log(`проверка (${reason}): ${list.length} источников`);
@@ -177,8 +220,9 @@ function checkAll(reason) {
         const d = await fetchItem(it); const old = S.data[k]; d.checked = Date.now();
         if (S.seen[k] && S.seen[k] !== d.tag) { d.isNew = true; if (!old || old.tag !== d.tag) fresh.push({ it, d }); }
         else d.isNew = !!(old && old.isNew && old.tag === d.tag);
-        if (!S.seen[k]) S.seen[k] = d.tag;
+        if (!S.seen[k]) { S.seen[k] = d.tag; d.isNew = false; }
         S.data[k] = d;
+        if (it.kind === '4pda' && d.name && !it.title) it.title = d.name;
       } catch (e) { S.data[k] = { ...(S.data[k] || {}), error: e.message, checked: Date.now() }; }
       progress.done++;
     }));
@@ -196,9 +240,9 @@ function checkAll(reason) {
 
 /* ---------- автоскачивание новых версий в DL_DIR/<программа>/<версия>/ ---------- */
 let dlRunning = 0;
-async function downloadFile(url, dest) {
+async function downloadFile(url, dest, headers) {
   const tmp = dest + '.part';
-  const h = { 'User-Agent': 'tagwatch' };
+  const h = headers || { 'User-Agent': 'tagwatch' };
   const r = await fetch(url, { headers: h, redirect: 'follow' });
   if (!r.ok || !r.body) throw new Error('ошибка ' + r.status);
   const { Readable } = require('node:stream'); const { pipeline } = require('node:stream/promises');
@@ -221,7 +265,10 @@ async function downloadItem(it, d, opts) {
   for (const a of files) {
     const dest = path.join(dir, DL.safe(a.name));
     if (fs.existsSync(dest) && (!a.size || fs.statSync(dest).size === a.size)) continue;
-    try { await downloadFile(a.url, dest); n++; log(`загрузки: ${prog}/${ver}/${a.name}`); }
+    try {
+      if (it.kind === '4pda') await downloadFile(await PDA.resolve(a.url, pdaText), dest, pdaHeaders());
+      else await downloadFile(a.url, dest);
+      n++; log(`загрузки: ${prog}/${ver}/${a.name}`); }
     catch (e) { log(`загрузки: не удалось скачать ${a.name}: ${e.message}`); try { fs.rmSync(dest + '.part', { force: true }); } catch (x) { } }
   }
   const k = key(it); if (S.data[k]) S.data[k].downloaded = { tag: d.tag, files: files.map(f => f.name), at: Date.now() };
@@ -283,7 +330,7 @@ function publicState() {
     items: S.items.map((it, i) => ({ ...it, i, k: key(it), label: label(it), home: home(it) })),
     data: S.data, last: S.last, left: S.left, lastResult: S.lastResult, nextAt, running: progress,
     downloading: dlRunning > 0, dlDir: DL_DIR,
-    settings: { dl: S.settings.dl, every: S.settings.every, pre: S.settings.pre, token: S.settings.token ? 'ui' : env.GITHUB_TOKEN ? 'env' : '', notify: n },
+    settings: { dl: S.settings.dl, stars: S.settings.stars, every: S.settings.every, pre: S.settings.pre, token: S.settings.token ? 'ui' : env.GITHUB_TOKEN ? 'env' : '', notify: n },
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
 }
@@ -342,8 +389,14 @@ const routes = {
     if (b.pre != null) S.settings.pre = !!b.pre;
     if (typeof b.token === 'string') S.settings.token = b.token.trim();
     if (b.dl && typeof b.dl === 'object') S.settings.dl = DL.norm({ ...S.settings.dl, ...b.dl });
+    if (b.stars && typeof b.stars === 'object') S.settings.stars = STARS.norm({ ...S.settings.stars, ...b.stars });
     if (b.notify) for (const k in NOTIFY_FIELDS) if (typeof b.notify[k] === 'string') S.settings.notify[k] = b.notify[k].trim();
     persist(); schedule(); return publicState();
+  },
+  'POST /api/stars': async () => {
+    const r = await syncStars(true);
+    if (r && !r.error && r.added) checkAll('избранное GitHub');
+    return { result: r.error ? 'Ошибка: ' + r.error : `В избранном ${r.count}, добавлено ${r.added}` + (r.removed ? `, убрано ${r.removed}` : ''), ...publicState() };
   },
   'POST /api/test-notify': async () => {
     const res = await notifyAll([{ it: { title: 'Tagwatch (тест)' }, d: { tag: 'v1.0', url: 'https://github.com/' } }]);

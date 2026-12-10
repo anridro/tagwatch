@@ -43,6 +43,9 @@ docker compose up -d
 | `CHECK_INTERVAL` | `360` | Интервал проверки в минутах (`30m`, `6h`, `1d` тоже понимает); `0` — только вручную |
 | `GITHUB_TOKEN` | пусто | Fine-grained токен «Public repositories (read-only)». Поднимает лимит с 60 до 5000 запросов в час |
 | `INCLUDE_PRERELEASE` | `false` | Учитывать pre-release |
+| `GITHUB_STARS_USER` | пусто | Ник GitHub: репозитории из его избранного (звёзды) сами добавляются в группу «★ Избранное GitHub» |
+| `GITHUB_STARS_REMOVE` | `false` | Убирать из списка репозитории, с которых сняли звезду |
+| `FOURPDA_COOKIE`, `FOURPDA_UA` | пусто | Для тем 4PDA: cookie 4pda.to и User-Agent из вашего браузера. Без них 4PDA обычно не пускает сервер; работает не всегда, надёжнее расширение |
 | `AUTH_USER`, `AUTH_PASSWORD` | пусто | Вход по логину и паролю. Обязательно, если порт открыт в интернет |
 | `PUID`, `PGID` | `1000` | От какого пользователя контейнер пишет в `data` (права на папку он выставит сам). `PUID=0` — работать от root |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | | Уведомления в Telegram |

@@ -38,8 +38,8 @@ function card(it) {
     + (pl['Другое'] ? `<span class="plat off" title="${esc(pl['Другое'].files.map(f => f.name).join(', '))}">без явной платформы: ${pl['Другое'].files.length}</span>` : '');
   const files = d.assets && d.assets.length
     ? `<details><summary>Файлы релиза (${d.assets.length})</summary><ul>${d.assets.map(a => `<li><a href="${esc(a.url)}">${esc(a.name)}</a> <span class="date">${SM.size(a.size)}</span></li>`).join('')}</ul></details>`
-    : (d.tag && !d.commit ? '<p class="date">В релизе нет прикреплённых сборок, только исходный код.</p>' : '');
-  const kind = [it.kind === 'gitea' ? 'не GitHub: ' + it.host : '', it.via ? 'из ссылки ' + it.via + (it.pre ? ', с pre-release' : '') + (it.filter ? ', файлы: ' + it.filter : '') : '', d.note || '', d.commit && d.name ? '«' + d.name + '»' : ''].filter(Boolean).join(' · ');
+    : (d.tag && !d.commit && it.kind !== '4pda' ? '<p class="date">В релизе нет прикреплённых сборок, только исходный код.</p>' : '');
+  const kind = [it.kind === 'gitea' ? 'не GitHub: ' + it.host : '', it.kind === '4pda' ? 'форум 4PDA, версия из шапки темы' : '', it.via ? 'из ссылки ' + it.via + (it.pre ? ', с pre-release' : '') + (it.filter ? ', файлы: ' + it.filter : '') : '', d.note || '', d.commit && d.name ? '«' + d.name + '»' : ''].filter(Boolean).join(' · ');
   const origin = SM.originOf(it), needPerm = origin && !granted.has(origin);
   return `<article class="card${d.isNew ? ' new' : ''}">
     <div class="top"><a class="repo" href="${esc(SM.home(it))}" target="_blank" rel="noopener">${esc(label(it))}</a>
@@ -204,3 +204,27 @@ $('dlsave').addEventListener('click', async () => {
 const V = TagwatchView.make({label: SM.label, updated: it => { const d = st.data[SM.key(it)]; return d && d.date ? Date.parse(d.date) : 0; }, platforms: it => { const d = st.data[SM.key(it)]; return d && d.assets ? Object.keys(SM.classify(d.assets)) : []; }});
 V.bar($('vbar'), render);
 reload();
+
+/* Избранное GitHub */
+$('starbtn').addEventListener('click', () => { $('starp').hidden = !$('starp').hidden; if (!$('starp').hidden) starFill(); });
+function starInfo() {
+  const o = TagwatchStars.norm(st.stars);
+  $('starinfo').textContent = o.error ? 'Ошибка: ' + o.error
+    : o.last ? 'Синхронизировано ' + new Date(o.last).toLocaleString('ru-RU', {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ', в избранном ' + o.count + ' репозиториев.'
+    : 'Ещё не синхронизировалось.';
+}
+function starFill() {
+  const o = TagwatchStars.norm(st.stars);
+  $('staruser').value = o.user; $('stargroup').value = o.group; $('staron').checked = o.on; $('starremove').checked = o.remove;
+  starInfo();
+}
+$('starsave').addEventListener('click', async () => {
+  const o = TagwatchStars.norm({...st.stars, user: $('staruser').value, group: $('stargroup').value, on: $('staron').checked, remove: $('starremove').checked});
+  if (!o.user && !st.token) return status('Укажите ник на GitHub.');
+  await SM.set({stars: o});
+  $('starsave').disabled = true; status('Загружаю избранное GitHub…');
+  const r = await chrome.runtime.sendMessage({cmd: 'stars'});
+  $('starsave').disabled = false;
+  status(r && r.error ? 'Избранное: ' + r.error : 'Избранное: ' + (r ? r.count : 0) + ' репозиториев, добавлено новых: ' + (r && r.added ? r.added.length : 0) + (r && r.removed ? ', убрано: ' + r.removed : '') + '.');
+  st = await SM.get(); starInfo();
+});

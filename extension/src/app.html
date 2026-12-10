@@ -57,7 +57,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
   </div>
 
   <form id="add" class="row">
-    <input id="inp" placeholder="Ссылка GitHub, owner/repo, ссылка Obtainium, Gitea/Codeberg или файл в репозитории" aria-label="Что отслеживать" autocomplete="off">
+    <input id="inp" placeholder="Ссылка GitHub, owner/repo, ссылка Obtainium, Gitea/Codeberg, тема 4PDA или файл в репозитории" aria-label="Что отслеживать" autocomplete="off">
     <input id="grp" list="groups" placeholder="Группа" aria-label="Группа" autocomplete="off">
     <datalist id="groups"></datalist>
     <button class="pri" type="submit">Добавить</button>
@@ -72,6 +72,7 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
     <button type="button" id="ackall">Всё просмотрено</button>
     <button type="button" id="iobtn">Импорт и экспорт</button>
     <button type="button" id="dlbtn">Автоскачивание</button>
+    <button type="button" id="starbtn">★ Избранное GitHub</button>
   </div>
 
   <form id="tokform" class="panel" hidden>
@@ -99,6 +100,23 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
       <button type="button" id="dlsave" class="pri">Сохранить</button>
     </div>
     <p class="mute" style="margin:8px 0 0;font-size:13px">Файл без пометки архитектуры подходит всегда. «Хранить версий»: старые версии, скачанные расширением, удаляются с диска; 0 — хранить все.</p>
+  </section>
+
+  <section id="starp" class="panel" hidden>
+    <h3>★ Избранное GitHub</h3>
+    <p class="mute" style="margin:0 0 8px;font-size:14px">Tagwatch сам добавляет в список репозитории, которым вы поставили звезду на GitHub, и следит за их обновлениями. Новые звёзды подхватываются при каждой проверке. Звёзды на GitHub публичны, поэтому достаточно ника; токен не нужен.</p>
+    <div class="row">
+      <label>Ник на GitHub <input id="staruser" placeholder="например, anridro" style="flex:0 1 200px" autocomplete="off"></label>
+      <label>Группа <input id="stargroup" placeholder="★ Избранное GitHub" style="flex:0 1 220px"></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label><input type="checkbox" id="staron"> Добавлять избранное автоматически</label>
+      <label><input type="checkbox" id="starremove"> Убирать из списка, если звезду сняли</label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" id="starsave" class="pri">Сохранить и синхронизировать</button>
+    </div>
+    <p id="starinfo" class="mute" style="margin:8px 0 0;font-size:13px"></p>
   </section>
 
   <section id="io" class="panel" hidden>
@@ -131,8 +149,10 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
   <p id="status" role="status"></p>
   <div id="vbar" class="vbar"></div>
   <div id="list"></div>
-  <footer>Без токена GitHub даёт 60 запросов в час с одного IP, а полная проверка списка тратит примерно 1,3 запроса на источник. Токен (только чтение публичных репозиториев) поднимает лимит до 5000. Список, токен и результаты хранятся только в этом браузере; расширение обращается только к API GitHub и к сайтам Gitea/Codeberg из вашего списка.</footer>
+  <footer>Без токена GitHub даёт 60 запросов в час с одного IP, а полная проверка списка тратит примерно 1,3 запроса на источник. Токен (только чтение публичных репозиториев) поднимает лимит до 5000. Список, токен и результаты хранятся только в этом браузере; расширение обращается только к API GitHub и к сайтам Gitea/Codeberg/4PDA из вашего списка.<br>4PDA: добавьте ссылку на тему (<code>4pda.to/forum/index.php?showtopic=…</code>) и разрешите доступ к 4pda.to. Версию Tagwatch берёт из шапки темы, файлы новой версии из сообщения, на которое шапка ссылается в разделе «Скачать». Вход в аккаунт: просто войдите на 4pda.to в этом же браузере, расширение пользуется вашей сессией, пароль ему не нужен и не хранится. Если 4PDA показывает проверку «Кто здесь?», откройте сайт и пройдите её. Без входа видна только версия; если для скачивания 4PDA просит капчу, файл скачайте вручную.</footer>
 </main>
+<script src="stars.js"></script>
+<script src="fourpda.js"></script>
 <script src="core.js"></script>
 <script src="io.js"></script>
 <script src="view.js"></script>

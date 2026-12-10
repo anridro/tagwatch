@@ -79,7 +79,20 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
     <button type="button" id="tokbtn">Токен GitHub</button>
     <button type="button" id="iobtn">Импорт и экспорт</button>
     <button type="button" id="dlbtn">Автоскачивание</button>
+    <button type="button" id="starbtn">★ Избранное GitHub</button>
   </div>
+  <section id="starp" class="io" hidden>
+    <h3>★ Избранное GitHub</h3>
+    <p class="kind">Страница сама добавляет в список репозитории, которым вы поставили звезду на GitHub, и следит за их обновлениями. Новые звёзды подхватываются при каждой проверке. Звёзды публичны: достаточно ника, токен не нужен.</p>
+    <div class="tools">
+      <input id="staruser" placeholder="Ник на GitHub, например anridro" style="flex:0 1 240px" aria-label="Ник на GitHub" autocomplete="off">
+      <input id="stargroup" placeholder="Группа: ★ Избранное GitHub" style="flex:0 1 240px" aria-label="Группа">
+    </div>
+    <div class="tools"><label><input type="checkbox" id="staron" style="min-height:auto;flex:none"> Добавлять избранное автоматически</label>
+      <label><input type="checkbox" id="starremove" style="min-height:auto;flex:none"> Убирать из списка, если звезду сняли</label></div>
+    <div class="tools"><button type="button" id="starsave" class="pri">Сохранить и синхронизировать</button></div>
+    <p class="kind" id="starinfo"></p>
+  </section>
   <section id="dlp" class="io" hidden>
     <h3>Автоскачивание новых версий</h3>
     <p class="kind">Когда выходит новая версия, страница скачивает её файлы в папку загрузок браузера. Работает, пока страница открыта. Сохранять в произвольную папку страница не может: GitHub не разрешает сайтам читать файлы релизов напрямую. Для своей папки поставьте расширение (подпапка в «Загрузках») или Docker-версию (любая папка на NAS). Браузер может один раз спросить разрешение на скачивание нескольких файлов: разрешите. Кнопка «Скачать» на карточке скачивает текущую версию вручную.</p>
@@ -341,6 +354,74 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
 });
 </script>
 <script>
+/* Tagwatch: автоматическое отслеживание избранного (звёзд) аккаунта GitHub.
+   Один код в веб-странице, расширении и Docker-версии (копии: docs/index.html, extension/src/stars.js,
+   docker/app/public/stars.js; раскладывает shared/sync.sh).
+
+   Настройки (opts):
+     on     — синхронизировать избранное при каждой проверке;
+     user   — ник на GitHub (звёзды публичны, токен не нужен). Пусто и есть токен — берутся звёзды владельца токена;
+     group  — в какую группу класть репозитории (по умолчанию «★ Избранное GitHub»);
+     remove — убирать из списка репозитории, с которых сняли звезду (только добавленные отсюда). */
+(function (root) {
+  const GROUP = '★ Избранное GitHub';
+  const DEFAULTS = { on: false, user: '', group: GROUP, remove: false, last: 0, count: 0, error: '' };
+  const MAX_PAGES = 30; // до 3000 звёзд
+
+  function norm(o) {
+    o = Object.assign({}, DEFAULTS, o || {});
+    o.on = !!o.on; o.remove = !!o.remove;
+    o.user = String(o.user || '').trim().replace(/^@/, '').replace(/^https?:\/\/github\.com\//i, '').replace(/\/.*$/, '');
+    o.group = String(o.group || '').trim() || GROUP;
+    return o;
+  }
+
+  /* Список «owner/repo» избранного. fetchJson(url) должен вернуть {json, headers?} или бросить ошибку. */
+  async function fetchStarred(opts, token, fetchJson, api) {
+    const o = norm(opts), base = (api || 'https://api.github.com').replace(/\/$/, '');
+    if (!o.user && !token) throw new Error('укажите ник на GitHub или добавьте токен');
+    const path = o.user ? '/users/' + encodeURIComponent(o.user) + '/starred' : '/user/starred';
+    const out = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      const list = await fetchJson(base + path + '?per_page=100&page=' + page);
+      if (!Array.isArray(list)) throw new Error('GitHub вернул не список');
+      for (const r of list) {
+        const repo = r && (r.full_name || (r.repo && r.repo.full_name));
+        if (repo) out.push(repo);
+      }
+      if (list.length < 100) break;
+    }
+    return out;
+  }
+
+  /* Сливает избранное со списком. parse/key — функции Tagwatch. Возвращает новый список и что изменилось. */
+  function merge(items, repos, opts, parse, key) {
+    const o = norm(opts);
+    const want = new Set(repos.map(r => r.toLowerCase()));
+    const has = new Set(items.filter(i => i.kind === 'gh').map(i => i.repo.toLowerCase()));
+    const added = [], removed = [];
+    let next = items.slice();
+    for (const repo of repos) {
+      if (has.has(repo.toLowerCase())) continue;
+      const it = parse(repo, o.group);
+      if (!it) continue;
+      it.star = true; it.added = Date.now() + added.length;
+      added.push(it); has.add(repo.toLowerCase());
+    }
+    if (o.remove) {
+      next = next.filter(i => {
+        if (!i.star || i.kind !== 'gh' || want.has(i.repo.toLowerCase())) return true;
+        removed.push(i); return false;
+      });
+    }
+    return { items: added.concat(next), added, removed };
+  }
+
+  const api = { GROUP, DEFAULTS, norm, fetchStarred, merge };
+  if (typeof module === 'object' && module.exports) module.exports = api; else root.TagwatchStars = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
 {
 const DEF = {
   'Программы':['ImranR98/Obtainium','JunkFood02/Seal','yt-dlp/yt-dlp','localsend/localsend','obsproject/obs-studio','AdguardTeam/AdGuardHome'],
@@ -419,7 +500,22 @@ async function fetchItem(it){
   const c=await api(G+'/commits?per_page=1',1);
   return {...commitInfo(c[0]),note:'релизов нет, показан последний коммит'};
 }
+async function syncStars(force){
+  const o=TagwatchStars.norm(load('stars',{}));
+  if(!o.on&&!force)return null;
+  try{
+    const repos=await TagwatchStars.fetchStarred(o,token,u=>api(u,1));
+    const r=TagwatchStars.merge(items,repos,o,parse,key);
+    for(const it of r.removed){delete data[key(it)];delete seen[key(it)]}
+    items=r.items;save('items',items);save('data2',data);save('seen2',seen);
+    save('stars',{...o,last:Date.now(),count:repos.length,error:''});starInfo();
+    return {added:r.added.length,removed:r.removed.length,count:repos.length};
+  }catch(e){save('stars',{...o,last:Date.now(),error:e.message});starInfo();return {error:e.message}}
+}
+function starInfo(){const o=TagwatchStars.norm(load('stars',{}));
+  $('starinfo').textContent=o.error?'Ошибка: '+o.error:o.last?'Синхронизировано '+new Date(o.last).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+', в избранном '+o.count+' репозиториев.':'Ещё не синхронизировалось.'}
 async function checkAll(){
+  await syncStars();
   const list=items.filter(i=>i.kind!=='link');
   $('status').textContent='Проверяю '+list.length+' источников…';
   const fresh=[],freshIt=[];
@@ -553,6 +649,16 @@ const V=TagwatchView.make({label,updated:it=>{const d=data[key(it)];return d&&d.
 V.bar($('vbar'),render);
 render();schedule();
 if(Date.now()-load('last',0)>Math.min(+$('every').value||30,30)*6e4)checkAll();else $('status').textContent='Последняя проверка: '+new Date(load('last',0)).toLocaleString('ru-RU')+'. Нажмите «Проверить сейчас», чтобы обновить.';
+$('starbtn').addEventListener('click',()=>{$('starp').hidden=!$('starp').hidden;if(!$('starp').hidden){const o=TagwatchStars.norm(load('stars',{}));$('staruser').value=o.user;$('stargroup').value=o.group;$('staron').checked=o.on;$('starremove').checked=o.remove;starInfo()}});
+$('starsave').addEventListener('click',async()=>{
+  const o=TagwatchStars.norm({...load('stars',{}),user:$('staruser').value,group:$('stargroup').value,on:$('staron').checked,remove:$('starremove').checked});
+  if(!o.user&&!token){$('status').textContent='Укажите ник на GitHub.';return}
+  save('stars',o);$('starsave').disabled=true;$('status').textContent='Загружаю избранное GitHub…';
+  const r=await syncStars(true);$('starsave').disabled=false;render();
+  if(r.error){$('status').textContent='Избранное: '+r.error;return}
+  $('status').textContent='Избранное: '+r.count+' репозиториев, добавлено новых: '+r.added+(r.removed?', убрано: '+r.removed:'')+'.';
+  if(r.added)checkAll();
+});
 }
 </script>
 </body>
