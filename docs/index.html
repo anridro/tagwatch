@@ -559,7 +559,7 @@ function render(){
   const secs=V.sections(items,i=>i.group||'Мои');
   $('list').innerHTML=secs.map(({title:g,items:its,island})=>{
     const mon=its.filter(i=>i.kind!=='link'),bm=its.filter(i=>i.kind==='link');
-    return `<h2>${esc(g)}</h2>${mon.map(card).join('')}${bm.length?`<div class="card"><b>Закладки</b> <span class="date">(сайты, версии не отслеживаются)</span><ul class="bm">${bm.map(b=>`<li><a href="${esc(b.url)}">${esc(b.url.replace(/^https?:\/\//,''))}</a> <button class="x" data-del="${items.indexOf(b)}" style="min-height:28px">Удалить</button></li>`).join('')}</ul></div>`:''}`}).join('');
+    return `<h2>${esc(g)}</h2>${mon.map(card).join('')}${bm.length?`<div class="card"><b>Закладки</b> <span class="date">(сайты, версии не отслеживаются)</span><ul class="bm">${bm.map(b=>`<li><a href="${esc(b.url)}">${esc(b.url.replace(/^https?:\/\//,''))}</a>${/4pda\.(to|ru)\//.test(b.url)?' <span class="date">4PDA здесь не проверяется: браузер не даёт странице читать сайт 4pda.to. Следите за темой в расширении Tagwatch</span>':''} <button class="x" data-del="${items.indexOf(b)}" style="min-height:28px">Удалить</button></li>`).join('')}</ul></div>`:''}`}).join('');
 }
 $('list').addEventListener('click',e=>{
   const del=e.target.closest('[data-del]'),ack=e.target.closest('[data-ack]');
