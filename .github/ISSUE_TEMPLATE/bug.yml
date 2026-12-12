@@ -1,0 +1,37 @@
+name: Ошибка или сбой
+description: Сообщить об ошибке Tagwatch.
+title: "Ошибка: "
+labels: ["ошибка"]
+body:
+  - type: dropdown
+    id: variant
+    attributes:
+      label: Вариант Tagwatch
+      options:
+        - Веб-страница
+        - Расширение (Chrome / Edge и т. п.)
+        - Расширение (Firefox)
+        - Docker (NAS / сервер)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Версия
+      description: Например «расширение 1.2.0» или тег Docker-образа.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что вы делали и что пошло не так. Можно одной фразой.
+    validations:
+      required: false
+  - type: textarea
+    id: details
+    attributes:
+      label: Ссылка и текст ошибки
+      description: На какой ссылке возникло и что показало (можно скриншотом).
+    validations:
+      required: false
