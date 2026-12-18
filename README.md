@@ -1,121 +1,97 @@
+**English** · [Русский](README.ru.md)
+
 # Tagwatch
 
 <p>
-  <a href="https://github.com/anridro/tagwatch/releases"><img alt="Скачиваний всего" src="https://img.shields.io/github/downloads/anridro/tagwatch/total?label=%D1%81%D0%BA%D0%B0%D1%87%D0%B8%D0%B2%D0%B0%D0%BD%D0%B8%D0%B9&color=2ea043"></a>
-  <a href="https://github.com/anridro/tagwatch/releases/latest"><img alt="Скачиваний последней версии" src="https://img.shields.io/github/downloads/anridro/tagwatch/latest/total?label=%D0%BF%D0%BE%D1%81%D0%BB%D0%B5%D0%B4%D0%BD%D1%8F%D1%8F%20%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F"></a>
-  <img alt="Посещений страницы" src="https://hits.sh/github.com/anridro/tagwatch.svg?label=%D0%BF%D0%BE%D1%81%D0%B5%D1%89%D0%B5%D0%BD%D0%B8%D0%B9&color=1f6feb">
+  <a href="https://github.com/anridro/tagwatch/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/anridro/tagwatch/total?label=Downloads&color=2ea043"></a>
+  <a href="https://github.com/anridro/tagwatch/releases/latest"><img alt="Latest release downloads" src="https://img.shields.io/github/downloads/anridro/tagwatch/latest/total?label=Latest"></a>
+  <img alt="Page views" src="https://hits.sh/github.com/anridro/tagwatch.svg?label=Views&color=1f6feb">
 </p>
 
-Следит за выходом новых версий программ на GitHub (а также Gitea, Codeberg и форуме 4PDA): показывает версию, дату релиза и для каких платформ есть сборки (Windows, macOS, Linux, Android и т. д.), отмечает новое, присылает уведомления и может сам скачивать новые версии в папку.
+Track software updates across GitHub, Gitea, Codeberg and 4PDA. See versions, release dates and available builds by platform. Tagwatch can notify you of changes and download selected files automatically. Previously called Softmonitor.
 
-> Раньше проект назывался «Софтмонитор».
-
-Три варианта, выбирайте удобный:
-
-| Вариант | Для кого | Где |
+| Edition | Best for | Get started |
 |---|---|---|
-| **Веб-страница** | попробовать без установки | [открыть онлайн](https://anridro.github.io/tagwatch/) или скачать [`docs/index.html`](docs/index.html) и открыть в браузере |
-| **Расширение для браузера** | проверка в фоне, уведомления, счётчик на значке | Chrome / Edge / Яндекс / Opera и Firefox, архивы в [Releases](../../releases/latest) |
-| **Docker для NAS / сервера** | работает круглосуточно, уведомления в Telegram, ntfy, Gotify, webhook | `ghcr.io/anridro/tagwatch:latest` или tar-образ в [Releases](../../releases/latest) |
+| Web | Quick checks without installation | [Open online](https://anridro.github.io/tagwatch/) or open [docs/index.html](docs/index.html) locally |
+| Extension | Background checks, notifications and a badge | [Chrome, Edge, Yandex Browser, Opera and Firefox](https://github.com/anridro/tagwatch/releases/latest) |
+| Docker | Always-on monitoring with Telegram, ntfy, Gotify or webhooks | `ghcr.io/anridro/tagwatch:latest` or a [release tarball](https://github.com/anridro/tagwatch/releases/latest) |
 
-Всё работает только у вас: список ссылок и настройки хранятся в браузере или в папке `data` контейнера, никаких серверов автора нет. Запросы идут напрямую к API GitHub/Gitea.
+Lists and settings stay in your browser or the container's `data` folder. Requests go directly to the source services. No Tagwatch account or author-operated backend is required.
 
-## Что можно отслеживать
+## What you can track
 
-- репозиторий GitHub: `owner/repo` или ссылка на него → последний релиз и его файлы;
-- репозиторий без релизов → последний коммит;
-- конкретный файл или папку в репозитории (ссылка `.../blob/...`) → последнее изменение;
-- релизы Gitea / Codeberg (ссылка `https://сервер/owner/repo/releases`);
-- ссылки Obtainium (`obtainium://app/...`) с фильтром APK и pre-release;
-- темы форума 4PDA (`https://4pda.to/forum/index.php?showtopic=…`) → версия и дата из шапки темы, файлы новой версии (расширение; в Docker с оговорками, см. ниже);
-- всё избранное (звёзды) вашего аккаунта GitHub: см. «Избранное GitHub»;
-- любые другие сайты, как закладки.
+- GitHub repositories by URL or `owner/repo`. See the latest release and assets, or the latest commit for repositories without releases.
+- Individual files and folders by repository link. See the latest change.
+- Gitea and Codeberg releases at `https://host/owner/repo/releases`.
+- Obtainium links such as `obtainium://app/...` with APK and pre-release filters.
+- 4PDA topics, including versions, dates and downloads subject to the limitations below.
+- Your GitHub stars. Other websites are stored as bookmarks.
 
-## Сортировка и вид
+## Sorting and layout
 
-- Сортировка кнопками: по дате добавления, по дате обновления (выхода последней версии) и по алфавиту. Повторное нажатие меняет направление (↑ / ↓).
-- Показ по вашим группам или «островами» по платформам: Android, Windows, Linux, macOS и «Разное» (без явной платформы, коммиты, закладки). Программа со сборками под несколько систем видна в каждом своём острове.
+Sort by date added, latest update or name. Click again to reverse the order. Switch between your groups and platform sections for Android, Windows, Linux, macOS and Other. Multi-platform releases appear in each applicable section. Other includes commits and bookmarks.
 
-## Импорт и экспорт
+## Import and export
 
-Во всех трёх версиях есть панель «Импорт и экспорт»:
+Export all groups or selected groups as plain text, TXT or JSON. Paste text or import multiple files at once. Merge without duplicates or replace the list. All editions accept Tagwatch JSON, Obtainium backups, Obtainium links and plain text with one link per line. Start a group with `# Name`.
 
-- экспорт всего списка или отмеченных групп: текстом (скопировать или `.txt`) или в `.json`;
-- импорт пачкой из вставленного текста или файлов (можно несколько сразу), с объединением без дублей или заменой всего списка;
-- понимает текстовый список, JSON Tagwatch, резервную копию Obtainium (Настройки → Экспорт) и ссылки `obtainium://`.
-
-Текстовый формат: по ссылке в строке, строка `# Название` начинает группу.
-
-```
+```text
 # Android
 ImranR98/Obtainium
 https://github.com/JunkFood02/Seal
-# Сервер
+# Server
 https://github.com/AdguardTeam/AdGuardHome
 https://codeberg.org/forgejo/forgejo/releases
 ```
 
-JSON: `{"app":"tagwatch","version":1,"groups":{"Android":["https://github.com/ImranR98/Obtainium", …]}}`. Токен и настройки в экспорт не попадают. Файл, выгруженный из одной версии, подходит для любой другой; в Docker его можно положить в `data/list.txt` или `data/list.json` перед первым запуском.
+JSON example: `{"app":"tagwatch","version":1,"groups":{"Android":["https://github.com/ImranR98/Obtainium"]}}`. Exports exclude your token and settings. Move lists between editions or put `data/list.txt` or `data/list.json` in place before the first Docker launch.
 
-## Автоскачивание новых версий
+## Automatic downloads
 
-Когда у программы выходит новая версия, Tagwatch может сразу скачать её файлы. Вы выбираете платформы (например, только Android и Windows), при желании архитектуры (`x64`, `arm64`…) и маску имени файла. Файлы раскладываются по схеме `программа/версия/файл`, контрольные суммы и подписи пропускаются. На каждой карточке есть кнопка «Скачать» для текущей версии.
+Select platforms, optional architectures such as x64 or arm64, and a filename pattern. Files are organized as `program/version/file`. Checksums and signatures are skipped. Each card also offers a manual download for the current version.
 
-| Версия | Куда скачивает |
+| Edition | Destination |
 |---|---|
-| Docker | в любую папку NAS, подключённую как `/downloads`; хранит последние N версий, старые удаляет |
-| Расширение | в подпапку папки «Загрузки» браузера (по умолчанию `Tagwatch`); тоже хранит N версий |
-| Веб-страница | в «Загрузки» браузера, пока страница открыта |
+| Docker | NAS folder mounted at `/downloads`. Keeps the latest N versions and removes older ones. |
+| Extension | Browser Downloads subfolder, normally `Tagwatch`. Also supports retention. |
+| Web | Browser Downloads while the page is open. |
 
-Почему не в любую папку из браузера: расширениям браузер разрешает писать только внутри папки загрузок, а странице GitHub не отдаёт файлы релизов напрямую. Свою папку на диске даёт Docker-версия.
+Use Docker for an arbitrary destination. Browser permissions restrict where the extension can write.
 
-## Описание программы
+## Descriptions and GitHub stars
 
-Под названием каждой программы показывается краткое описание. Для GitHub, Gitea и Codeberg это описание репозитория (обычно на английском), для 4PDA — строка «Краткое описание» из шапки темы. Описания обновляются раз в 30 дней и почти не тратят лимит запросов GitHub, а у репозиториев из избранного приходят вместе со списком звёзд. Кнопка «изменить» рядом с описанием позволяет вписать своё, например по-русски; пустое поле возвращает описание с сайта.
+Descriptions come from repository metadata or the 4PDA topic header. They refresh every 30 days or arrive with the stars list. Edit the text to override it, or clear the field to restore the source description.
 
-## Избранное GitHub
-
-Кнопка «★ Избранное GitHub»: впишите свой ник на GitHub и включите синхронизацию. Перед каждой проверкой Tagwatch забирает список репозиториев, которым вы поставили звезду, и добавляет новые в группу «★ Избранное GitHub» (название группы можно поменять). Если включить «убирать снятые», репозитории, с которых звезду сняли, исчезнут из списка; добавленные вручную не трогаются. Список звёзд публичный, токен для него не нужен. В Docker то же задаётся переменными `GITHUB_STARS_USER` и `GITHUB_STARS_REMOVE`.
+Enter a username under **GitHub Stars** and enable sync. Before each check, new stars are added to a group you can rename. Optional removal of unstarred repositories leaves manual additions alone. Public stars require no token. Docker uses `GITHUB_STARS_USER` and `GITHUB_STARS_REMOVE`.
 
 ## 4PDA
 
-Добавьте ссылку на тему программы. Tagwatch читает шапку темы: строку «Версия: …» и «Последнее обновление программы в шапке», а в разделе «Скачать» находит сообщение с файлами новой версии (старые и бета-версии из спойлеров не берёт).
+Add a topic URL such as `https://4pda.to/forum/index.php?showtopic=…`. The extension reads the version and update date from the header and looks for current files in the download section, excluding older and beta releases in collapsed sections.
 
-Вход в аккаунт: в расширении отдельной авторизации нет и пароль не нужен. Войдите на 4pda.to в том же браузере, и расширение будет ходить на форум от вашего имени, с cookie браузера. Пароль и cookie Tagwatch не видит и никуда не отправляет. Если 4PDA показывает проверку «Кто здесь?», откройте сайт и пройдите её, после этого проверка снова заработает. Без входа видна только версия, скачивание файлов требует входа. Если 4PDA попросит капчу перед скачиванием, скачайте этот файл вручную.
+Sign in on 4pda.to in the same browser. The extension uses your existing browser session. Version checks work without signing in, downloads require an account. Complete any site challenge in the browser and download manually if prompted for a CAPTCHA.
 
-Docker: 4PDA закрыт проверкой Cloudflare и обычно не пускает сервер. Можно попробовать задать `FOURPDA_COOKIE` (строка cookie 4pda.to из своего браузера) и `FOURPDA_UA` (User-Agent того же браузера), но это работает не всегда и cookie со временем истекают. Надёжнее следить за темами 4PDA в расширении. Веб-страница с 4PDA не работает (браузер не даёт странице читать чужой сайт), такие ссылки там становятся закладками.
+Docker checks may fail because of Cloudflare. The optional `FOURPDA_COOKIE` and `FOURPDA_UA` settings depend on a valid session. Keep cookies private. The extension is more reliable. The web edition saves these topics as bookmarks only.
 
-## Токен GitHub (по желанию)
+## Optional GitHub token
 
-Без токена GitHub даёт 60 запросов в час с одного IP. Если ссылок много, создайте [fine-grained токен](https://github.com/settings/personal-access-tokens/new) с доступом «Public repositories (read-only)», без каких-либо прав, и вставьте его в настройках. Лимит станет 5000 в час. Токен хранится только у вас.
+Unauthenticated checks typically share 60 requests per IP per hour. For larger lists, create a [fine-grained token](https://github.com/settings/personal-access-tokens/new) limited to read-only public repositories with no additional permissions. The usual authenticated allowance is 5,000 requests per hour.
 
-## Веб-страница
+## Web app
 
-Откройте https://anridro.github.io/tagwatch/ или сохраните [`docs/index.html`](docs/index.html) и откройте файл в любом браузере.
+[Open Tagwatch](https://anridro.github.io/tagwatch/) or save [the standalone HTML file](docs/index.html). Each browser keeps its own list, settings and optional token in local storage. Clearing site data removes them. Export your list before switching devices. Checks and downloads stop when the page closes.
 
-Как это устроено. Страница — один HTML-файл, сервера и аккаунтов у Tagwatch нет. Всё работает в браузере того, кто её открыл:
+## Browser extension
 
-- список, группы, настройки и токен хранятся только в этом браузере (localStorage), у каждого посетителя свои: по одной ссылке разные люди видят каждый свой список и не видят чужих;
-- версии браузер сам запрашивает у GitHub/Gitea со своего IP, поэтому лимит GitHub (60 запросов в час без токена) тоже у каждого свой;
-- между браузерами и устройствами список не синхронизируется, а при очистке данных сайта пропадает: для переноса и резервной копии есть «Импорт и экспорт»;
-- проверка и автоскачивание работают, только пока страница открыта; 4PDA недоступен (браузер не даёт странице читать чужой сайт), такие ссылки становятся закладками.
+Download the [latest archive](https://github.com/anridro/tagwatch/releases/latest).
 
-Страница нужна, чтобы попробовать Tagwatch без установки или изредка посмотреть свежие версии. Для постоянной работы лучше расширение (проверка в фоне, уведомления, 4PDA) или Docker на NAS (круглосуточно, уведомления в Telegram и др.).
+- **Chromium** — extract `tagwatch-chrome-*.zip` to a permanent folder. Open `chrome://extensions`, `edge://extensions` or `browser://extensions`, enable Developer mode and choose Load unpacked. Also supports Opera, Brave and Vivaldi.
+- **Firefox 140+** — in `about:debugging#/runtime/this-firefox`, load `tagwatch-firefox-*.zip` as a temporary add-on until restart. A permanent installation requires a signed build.
 
-## Расширение
+[Build and store submission guide in Russian](extension/README.md)
 
-Скачайте архив для своего браузера из [последнего релиза](../../releases/latest):
+<a id="docker-nas-домашний-сервер"></a>
 
-- `tagwatch-chrome-*.zip`: Chrome, Edge, Яндекс Браузер, Opera, Brave, Vivaldi;
-- `tagwatch-firefox-*.zip`: Firefox 140+.
-
-**Chrome и похожие:** распакуйте архив в постоянную папку → откройте `chrome://extensions` (`edge://extensions`, `browser://extensions`) → включите «Режим разработчика» → «Загрузить распакованное расширение» → выберите папку.
-
-**Firefox:** `about:debugging#/runtime/this-firefox` → «Загрузить временное дополнение» → выберите zip (до перезапуска браузера). Для постоянной установки нужна подписанная версия с addons.mozilla.org.
-
-Подробности, сборка из исходников и публикация в магазинах: [extension/README.md](extension/README.md).
-
-## Docker (NAS, домашний сервер)
+## Docker for NAS and home servers
 
 ```yaml
 services:
@@ -129,26 +105,23 @@ services:
       - ./data:/data
     environment:
       TZ: Europe/Moscow
-      CHECK_INTERVAL: "360"   # минуты
+      CHECK_INTERVAL: "360"   # minutes
       # GITHUB_TOKEN: ""
       # TELEGRAM_BOT_TOKEN: ""
       # TELEGRAM_CHAT_ID: ""
 ```
 
-`docker compose up -d` и откройте `http://IP-сервера:8080`. Образ собран под amd64, arm64 и armv7. Без доступа к интернету можно импортировать `tagwatch-image-amd64.tar` из релиза.
+Run `docker compose up -d` and open `http://SERVER-IP:8080`. Images support amd64, arm64 and armv7. For an offline amd64 install, import `tagwatch-image-amd64.tar` from the release.
 
-Все переменные и инструкции для TerraMaster, Synology, QNAP, Unraid, TrueNAS и Portainer: [docker/README.md](docker/README.md).
+[Configuration and deployment for TerraMaster, Synology, QNAP, Unraid, TrueNAS and Portainer (Russian)](docker/README.md)
 
-## Структура
+## Source layout
 
-```
-docs/        веб-страница (одним файлом), она же GitHub Pages
-extension/   расширение: src/ общий код, build.py собирает версии для Chrome и Firefox
-docker/      сервер на Node.js без зависимостей, Dockerfile, docker-compose.yml
-shared/      общий код: импорт/экспорт (io.js), сортировка (view.js), отбор файлов для скачивания (dl.js);
-             копии лежат в каждой версии, shared/sync.sh раскладывает их
-```
+- `docs/` — single-file web app and GitHub Pages site.
+- `extension/` — shared browser code in `src/` and Chrome/Firefox builds via `build.py`.
+- `docker/` — dependency-free Node.js server, Dockerfile and Compose file.
+- `shared/` — import/export in `io.js`, sorting in `view.js` and download selection in `dl.js`. Run `shared/sync.sh` to distribute shared files.
 
-## Лицензия
+## License
 
 MIT
