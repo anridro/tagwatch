@@ -1,37 +1,39 @@
 name: Ошибка или сбой
-description: Сообщить об ошибке Tagwatch.
-title: "Ошибка: "
-labels: ["ошибка"]
+description: Сообщить об ошибке — Tagwatch.
+title: 'Ошибка: '
 body:
-  - type: dropdown
-    id: variant
-    attributes:
-      label: Вариант Tagwatch
-      options:
-        - Веб-страница
-        - Расширение (Chrome / Edge и т. п.)
-        - Расширение (Firefox)
-        - Docker (NAS / сервер)
-    validations:
-      required: true
-  - type: input
-    id: version
-    attributes:
-      label: Версия
-      description: Например «расширение 1.2.0» или тег Docker-образа.
-    validations:
-      required: true
-  - type: textarea
-    id: what
-    attributes:
-      label: Что произошло
-      description: Что вы делали и что пошло не так. Можно одной фразой.
-    validations:
-      required: false
-  - type: textarea
-    id: details
-    attributes:
-      label: Ссылка и текст ошибки
-      description: На какой ссылке возникло и что показало (можно скриншотом).
-    validations:
-      required: false
+- type: markdown
+  attributes:
+    value: Отчёт будет общедоступным. Удалите из текста и снимков экрана пароли, токены, cookie, закрытые ссылки и адреса внутренних сервисов. Об уязвимостях сообщайте [приватно](https://github.com/anridro/tagwatch/blob/main/SECURITY.ru.md).
+- type: dropdown
+  id: variant
+  attributes:
+    label: Вариант Tagwatch
+    options:
+    - Веб-страница
+    - Chrome / Edge
+    - Firefox
+    - Docker
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Версия и окружение
+    description: Укажите версию проекта, вариант Tagwatch и версию браузера или тег Docker-образа.
+  validations:
+    required: true
+- type: textarea
+  id: what
+  attributes:
+    label: Что произошло
+    description: Как повторить ошибку? Что ожидали и что получили?
+  validations:
+    required: true
+- type: textarea
+  id: details
+  attributes:
+    label: Текст ошибки
+    description: Уберите секретные параметры из ссылок.
+  validations:
+    required: false
