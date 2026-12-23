@@ -122,6 +122,15 @@ Run `docker compose up -d` and open `http://SERVER-IP:8080`. Images support amd6
 - `docker/` — dependency-free Node.js server, Dockerfile and Compose file.
 - `shared/` — import/export in `io.js`, sorting in `view.js` and download selection in `dl.js`. Run `shared/sync.sh` to distribute shared files.
 
+## Support the project
+
+Tagwatch is free and ad-free. You can support it on [Boosty](https://boosty.to/anridro). For USDT donations, match the network and address exactly. Transfers to the wrong address or network may be lost.
+
+| Network | Address |
+|---|---|
+| **TRON (TRC20)** | `TPWYFSkfRvgfuWxnu4uxaJnJhthtBYAEPG` |
+| **Ethereum (ERC20)** | `0x0c62fCa2812d196F8502415bE695035ac796d2B2` |
+
 ## License
 
 MIT
