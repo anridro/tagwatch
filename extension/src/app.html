@@ -101,8 +101,20 @@ footer{color:var(--mute);font-size:13px;margin-top:28px;max-width:80ch}
       <label>Маска файла <input id="dlmask" placeholder="\.apk$|\.exe$" style="flex:0 1 180px"></label>
       <label>Хранить версий <input id="dlkeep" type="number" min="0" max="100" style="flex:0 0 80px"></label>
       <button type="button" id="dlsave" class="pri">Сохранить</button>
+      <span id="dlmsg" role="status" style="font-size:14px"></span>
     </div>
     <p class="mute" style="margin:8px 0 0;font-size:13px">Файл без пометки архитектуры подходит всегда. «Хранить версий»: старые версии, скачанные расширением, удаляются с диска; 0 — хранить все.</p>
+    <details id="dlhelp"><summary style="color:var(--sky);text-decoration:underline">Что такое маска файла?</summary>
+      <p class="mute">Маска отбирает файлы релиза по имени. Если оставить поле пустым, скачиваются все файлы под отмеченные платформы. Обычно этого достаточно. Большие и маленькие буквы не различаются.</p>
+      <p class="mute">Как читать <code>\.apk$|\.exe$</code>: «имя заканчивается на .apk или на .exe». Здесь <code>\.</code> обозначает точку, <code>$</code> конец имени, <code>|</code> означает «или».</p>
+      <ul class="mute" style="columns:auto">
+        <li><code>\.apk$</code>: только файлы .apk</li>
+        <li><code>\.exe$|\.msi$</code>: только .exe и .msi</li>
+        <li><code>setup.*\.exe$</code>: только .exe, в имени которых есть setup</li>
+        <li><code>^(?!.*debug)</code>: всё, кроме файлов со словом debug</li>
+      </ul>
+      <p class="mute">Запись вида <code>*.apk</code> не подходит, вместо неё пишите <code>\.apk$</code>. Платформа тоже должна быть отмечена: маска <code>\.apk$</code> без галочки Android ничего не найдёт.</p>
+    </details>
   </section>
 
   <section id="starp" class="panel" hidden>

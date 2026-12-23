@@ -194,17 +194,20 @@ $('hidewelcome').addEventListener('click', () => { $('welcome').hidden = true; h
 
 chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local') reload(); });
 /* Автоскачивание */
-$('dlbtn').addEventListener('click', () => { $('dlp').hidden = !$('dlp').hidden; if (!$('dlp').hidden) dlFill(); });
+$('dlbtn').addEventListener('click', () => { $('dlp').hidden = !$('dlp').hidden; if (!$('dlp').hidden) { dlFill(); dlMsg(''); } });
 function dlFill() {
   const o = {...TagwatchDL.norm(st.dl), folder: st.dl.folder || 'Tagwatch'};
   $('dlon').checked = o.on; $('dlarch').value = o.arch; $('dlmask').value = o.mask; $('dlkeep').value = o.keep; $('dlfolder').value = o.folder;
   $('dlplats').innerHTML = TagwatchDL.PLATS.map(p => `<label><input type="checkbox" value="${p}" ${o.plats.includes(p) ? 'checked' : ''}> ${p === 'Другое' ? 'Другое (без явной платформы)' : p}</label>`).join('');
 }
+/* Ответ на «Сохранить» показываем рядом с кнопкой: общая строка статуса ниже и часто не видна. */
+function dlMsg(text, bad) { $('dlmsg').textContent = text; $('dlmsg').style.color = bad ? 'var(--pink)' : 'var(--sky)'; }
+$('dlp').addEventListener('input', () => dlMsg(''));
 $('dlsave').addEventListener('click', async () => {
   const dl = {on: $('dlon').checked, arch: $('dlarch').value, mask: $('dlmask').value, keep: +$('dlkeep').value, plats: [...$('dlplats').querySelectorAll('input:checked')].map(c => c.value), folder: $('dlfolder').value.trim() || 'Tagwatch'};
-  if (dl.mask) try { new RegExp(dl.mask); } catch (e) { return status('Маска не похожа на регулярное выражение: ' + e.message); }
-  await SM.set({dl: {...TagwatchDL.norm(dl), folder: dl.folder}});
-  status('Настройки скачивания сохранены' + (dl.on ? '. Новые версии будут скачиваться автоматически.' : '.'));
+  if (dl.mask) try { new RegExp(dl.mask); } catch (e) { return dlMsg('Не сохранено: в маске файла ошибка. Пример правильной маски: \\.apk$|\\.exe$. Или оставьте поле пустым.', true); }
+  try { await SM.set({dl: {...TagwatchDL.norm(dl), folder: dl.folder}}); } catch (e) { return dlMsg('Не сохранено: ' + e.message, true); }
+  dlMsg('✓ Сохранено' + (dl.on ? '. Новые версии будут скачиваться автоматически.' : '. Автоскачивание выключено.'));
 });
 const V = TagwatchView.make({label: SM.label, updated: it => { const d = st.data[SM.key(it)]; return d && d.date ? Date.parse(d.date) : 0; }, platforms: it => { const d = st.data[SM.key(it)]; return d && d.assets ? Object.keys(SM.classify(d.assets)) : []; }});
 V.bar($('vbar'), render);

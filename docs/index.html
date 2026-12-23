@@ -105,8 +105,20 @@ footer{color:var(--mute);font-size:13px;margin-top:28px}
       <input id="dlarch" placeholder="Архитектуры: x64, arm64 (пусто: любые)" style="flex:0 1 260px" aria-label="Архитектуры">
       <input id="dlmask" placeholder="Маска файла: \.apk$|\.exe$" style="flex:0 1 220px" aria-label="Маска имени файла">
       <button type="button" id="dlsave" class="pri">Сохранить</button>
+      <span id="dlmsg" role="status" style="font-size:14px"></span>
     </div>
     <p class="kind">Файл без пометки архитектуры подходит всегда. Контрольные суммы и подписи не скачиваются.</p>
+    <details id="dlhelp"><summary style="color:var(--sky);text-decoration:underline">Что такое маска файла?</summary>
+      <p class="kind">Маска отбирает файлы релиза по имени. Если оставить поле пустым, скачиваются все файлы под отмеченные платформы. Обычно этого достаточно. Большие и маленькие буквы не различаются.</p>
+      <p class="kind">Как читать <code>\.apk$|\.exe$</code>: «имя заканчивается на .apk или на .exe». Здесь <code>\.</code> обозначает точку, <code>$</code> конец имени, <code>|</code> означает «или».</p>
+      <ul class="kind" style="columns:auto">
+        <li><code>\.apk$</code>: только файлы .apk</li>
+        <li><code>\.exe$|\.msi$</code>: только .exe и .msi</li>
+        <li><code>setup.*\.exe$</code>: только .exe, в имени которых есть setup</li>
+        <li><code>^(?!.*debug)</code>: всё, кроме файлов со словом debug</li>
+      </ul>
+      <p class="kind">Запись вида <code>*.apk</code> не подходит, вместо неё пишите <code>\.apk$</code>. Платформа тоже должна быть отмечена: маска <code>\.apk$</code> без галочки Android ничего не найдёт.</p>
+    </details>
   </section>
   <section id="io" class="io" hidden>
     <h3>Импорт и экспорт</h3>
@@ -709,10 +721,12 @@ async function dlVersion(it,manual){
 async function dlAuto(list){let done=0;for(const it of list)done+=(await dlVersion(it,false)).n;if(done)$('status').textContent+=' Скачано файлов: '+done+'.'}
 function dlFill(){const o=dlOpts();$('dlon').checked=o.on;$('dlarch').value=o.arch;$('dlmask').value=o.mask;
   $('dlplats').innerHTML=TagwatchDL.PLATS.map(p=>`<label><input type="checkbox" value="${p}" ${o.plats.includes(p)?'checked':''} style="min-height:auto;flex:none"> ${p==='Другое'?'Другое (без явной платформы)':p}</label>`).join('')}
-$('dlbtn').addEventListener('click',()=>{$('dlp').hidden=!$('dlp').hidden;if(!$('dlp').hidden)dlFill()});
+$('dlbtn').addEventListener('click',()=>{$('dlp').hidden=!$('dlp').hidden;if(!$('dlp').hidden){dlFill();dlMsg('')}});
+const dlMsg=(t,bad)=>{$('dlmsg').textContent=t;$('dlmsg').style.color=bad?'var(--pink)':'var(--sky)'};
+$('dlp').addEventListener('input',()=>dlMsg(''));
 $('dlsave').addEventListener('click',()=>{const o={on:$('dlon').checked,arch:$('dlarch').value,mask:$('dlmask').value,plats:[...$('dlplats').querySelectorAll('input:checked')].map(c=>c.value)};
-  if(o.mask)try{new RegExp(o.mask)}catch(e){$('status').textContent='Маска не похожа на регулярное выражение: '+e.message;return}
-  save('dl',TagwatchDL.norm(o));$('status').textContent='Настройки скачивания сохранены'+(o.on?'. Новые версии будут скачиваться, пока страница открыта.':'.')});
+  if(o.mask)try{new RegExp(o.mask)}catch(e){dlMsg('Не сохранено: в маске файла ошибка. Пример правильной маски: \\.apk$|\\.exe$. Или оставьте поле пустым.',true);return}
+  save('dl',TagwatchDL.norm(o));dlMsg('✓ Сохранено'+(o.on?'. Новые версии будут скачиваться, пока страница открыта.':'. Автоскачивание выключено.'))});
 const V=TagwatchView.make({label,updated:it=>{const d=data[key(it)];return d&&d.date?Date.parse(d.date):0},platforms:it=>{const d=data[key(it)];return d&&d.assets?Object.keys(classify(d.assets)):[]}});
 V.bar($('vbar'),render);
 render();schedule();
