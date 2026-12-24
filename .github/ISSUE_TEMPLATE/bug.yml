@@ -1,0 +1,39 @@
+name: Ошибка или сбой
+description: Сообщить об ошибке — Tagwatch.
+title: 'Ошибка: '
+body:
+- type: markdown
+  attributes:
+    value: Отчёт будет общедоступным. Удалите из текста и снимков экрана пароли, токены, cookie, закрытые ссылки и адреса внутренних сервисов. Об уязвимостях сообщайте [приватно](https://github.com/anridro/tagwatch/blob/main/SECURITY.ru.md).
+- type: dropdown
+  id: variant
+  attributes:
+    label: Вариант Tagwatch
+    options:
+    - Веб-страница
+    - Chrome / Edge
+    - Firefox
+    - Docker
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Версия и окружение
+    description: Укажите версию проекта, вариант Tagwatch и версию браузера или тег Docker-образа.
+  validations:
+    required: true
+- type: textarea
+  id: what
+  attributes:
+    label: Что произошло
+    description: Как повторить ошибку? Что ожидали и что получили?
+  validations:
+    required: true
+- type: textarea
+  id: details
+  attributes:
+    label: Текст ошибки
+    description: Уберите секретные параметры из ссылок.
+  validations:
+    required: false

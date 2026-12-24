@@ -1,0 +1,39 @@
+name: Bug report
+description: Report a problem in Tagwatch.
+title: 'Bug: '
+body:
+- type: markdown
+  attributes:
+    value: This report will be public. Remove passwords, tokens, cookies, private URLs and internal service addresses. Report vulnerabilities [privately](https://github.com/anridro/tagwatch/blob/main/SECURITY.md).
+- type: dropdown
+  id: variant
+  attributes:
+    label: Tagwatch edition
+    options:
+    - Web page
+    - Chrome / Edge
+    - Firefox
+    - Docker
+  validations:
+    required: true
+- type: input
+  id: version
+  attributes:
+    label: Version and environment
+    description: Include the project version, Tagwatch edition and browser version or Docker image tag.
+  validations:
+    required: true
+- type: textarea
+  id: what
+  attributes:
+    label: What happened
+    description: How can we reproduce this? What did you expect and what happened instead?
+  validations:
+    required: true
+- type: textarea
+  id: details
+  attributes:
+    label: Error details
+    description: Remove private query parameters from URLs.
+  validations:
+    required: false
